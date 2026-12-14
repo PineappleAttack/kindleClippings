@@ -8,6 +8,7 @@ import HighlightedText from '@/components/HighlightedText.vue'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
 import { formatDate, pluralize } from '@/lib/format'
+import { groupBooksByAuthor } from '@/lib/group'
 import { pickRandomQuote, type RandomQuote } from '@/lib/quote'
 import { bookMatches, queryTerms, searchClippings } from '@/lib/search'
 import { SORT_LABELS, sortBooks, type SortKey } from '@/lib/sort'
@@ -26,6 +27,24 @@ const maxCount = computed(() => Math.max(1, ...books.value.map((b) => b.clipping
 const sorted = computed(() => sortBooks(books.value, prefs.sort))
 const matchingBooks = computed(() => sorted.value.filter((b) => bookMatches(b, terms.value)))
 const hits = computed(() => searchClippings(sorted.value, terms.value))
+
+const groups = computed(() =>
+  prefs.groupByAuthor
+    ? groupBooksByAuthor(matchingBooks.value, prefs.sort)
+    : [{ key: 'all', label: '', books: matchingBooks.value }],
+)
+
+// Zugeklappte Autorengruppen. Bei einer Suche sind alle Gruppen offen, damit nichts verborgen bleibt.
+const collapsed = ref(new Set<string>())
+const isOpen = (key: string) => terms.value.length > 0 || !collapsed.value.has(key)
+function toggleGroup(key: string) {
+  const next = new Set(collapsed.value)
+  if (!next.delete(key)) next.add(key)
+  collapsed.value = next
+}
+function setAllGroups(open: boolean) {
+  collapsed.value = open ? new Set() : new Set(groups.value.map((g) => g.key))
+}
 
 watch(query, () => (hitLimit.value = 30))
 
@@ -150,28 +169,89 @@ async function onFile(file: File) {
     <h2 v-if="terms.length" class="section-title">
       Bücher <span class="count">({{ matchingBooks.length }})</span>
     </h2>
-    <ul class="books" data-testid="book-list">
-      <li v-for="book in matchingBooks" :key="book.id">
-        <RouterLink :to="{ name: 'book', params: { id: book.id } }" class="book">
-          <BookCover :title="book.displayTitle" />
-          <span class="info">
-            <span class="title"><HighlightedText :text="book.displayTitle" :terms="terms" /></span>
-            <span v-if="book.displayAuthor" class="author">
-              <HighlightedText :text="book.displayAuthor" :terms="terms" />
-            </span>
-            <span class="meta">
-              {{ pluralize(book.clippings.length, 'Eintrag', 'Einträge') }}
-              <template v-if="book.lastAddedAt">
-                · zuletzt {{ formatDate(book.lastAddedAt) }}
-              </template>
-            </span>
-            <span class="bar" aria-hidden="true">
-              <span :style="{ width: `${(book.clippings.length / maxCount) * 100}%` }" />
-            </span>
-          </span>
-        </RouterLink>
-      </li>
-    </ul>
+    <div class="view-controls">
+      <div class="segmented" role="group" aria-label="Ansicht der Bücher">
+        <button
+          type="button"
+          data-testid="view-cards"
+          :aria-pressed="prefs.bookView === 'cards'"
+          @click="prefs.bookView = 'cards'"
+        >
+          Karten
+        </button>
+        <button
+          type="button"
+          data-testid="view-list"
+          :aria-pressed="prefs.bookView === 'list'"
+          @click="prefs.bookView = 'list'"
+        >
+          Liste
+        </button>
+      </div>
+      <label class="check">
+        <input v-model="prefs.groupByAuthor" type="checkbox" data-testid="group-author" />
+        Nach Autor gruppieren
+      </label>
+      <span v-if="prefs.groupByAuthor && !terms.length" class="fold-all">
+        <button
+          type="button"
+          class="link-button"
+          data-testid="expand-all"
+          @click="setAllGroups(true)"
+        >
+          Alle aufklappen
+        </button>
+        <button
+          type="button"
+          class="link-button"
+          data-testid="collapse-all"
+          @click="setAllGroups(false)"
+        >
+          Alle zuklappen
+        </button>
+      </span>
+    </div>
+
+    <div class="books" :class="prefs.bookView" data-testid="book-list">
+      <section v-for="group in groups" :key="group.key" class="group" data-testid="author-group">
+        <h3 v-if="prefs.groupByAuthor" class="group-title">
+          <button
+            type="button"
+            :aria-expanded="isOpen(group.key)"
+            data-testid="group-toggle"
+            @click="toggleGroup(group.key)"
+          >
+            <span class="chevron" aria-hidden="true">{{ isOpen(group.key) ? '▾' : '▸' }}</span>
+            <span class="group-name">{{ group.label }}</span>
+            <span class="count">{{ pluralize(group.books.length, 'Buch', 'Bücher') }}</span>
+          </button>
+        </h3>
+        <ul v-if="isOpen(group.key)" class="group-books">
+          <li v-for="book in group.books" :key="book.id">
+            <RouterLink :to="{ name: 'book', params: { id: book.id } }" class="book">
+              <BookCover v-if="prefs.bookView === 'cards'" :title="book.displayTitle" />
+              <span class="info">
+                <span class="title">
+                  <HighlightedText :text="book.displayTitle" :terms="terms" />
+                </span>
+                <span v-if="book.displayAuthor && !prefs.groupByAuthor" class="author">
+                  <HighlightedText :text="book.displayAuthor" :terms="terms" />
+                </span>
+                <span class="meta">
+                  {{ pluralize(book.clippings.length, 'Eintrag', 'Einträge') }}
+                  <template v-if="book.lastAddedAt && prefs.bookView === 'cards'">
+                    · zuletzt {{ formatDate(book.lastAddedAt) }}
+                  </template>
+                </span>
+                <span v-if="prefs.bookView === 'cards'" class="bar" aria-hidden="true">
+                  <span :style="{ width: `${(book.clippings.length / maxCount) * 100}%` }" />
+                </span>
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
+    </div>
     <p v-if="!matchingBooks.length" class="hint">Kein Buch gefunden.</p>
 
     <template v-if="terms.length">
@@ -348,10 +428,133 @@ async function onFile(file: File) {
   font-weight: normal;
 }
 
-.books {
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.9rem;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.segmented button {
+  min-height: 2rem;
+  padding: 0.2rem 0.9rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.fold-all {
+  display: inline-flex;
+  gap: 0.9rem;
+  margin-left: auto;
+}
+
+.group-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.group-title button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.25rem;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-title button:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.chevron {
+  width: 1rem;
+  color: var(--accent);
+}
+
+.group-name {
+  font-weight: 600;
+}
+
+.group-title .count {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.group-books {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.books.cards .group-books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.books.cards .book {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.books.list .book {
+  gap: 0.75rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.books.list .info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+}
+
+.books.list .title {
+  flex: 1 1 14rem;
+  font-size: 1rem;
+}
+
+.books.list .meta {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .book {
@@ -362,6 +565,10 @@ async function onFile(file: File) {
   border-bottom: 1px solid var(--border);
   color: inherit;
   text-decoration: none;
+}
+
+.books.cards .book {
+  border-bottom: 1px solid var(--border);
 }
 
 .book:hover {

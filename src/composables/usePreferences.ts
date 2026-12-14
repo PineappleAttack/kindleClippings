@@ -1,5 +1,8 @@
 import { reactive, watch } from 'vue'
+import type { ClippingGrouping } from '@/lib/group'
 import type { SortKey } from '@/lib/sort'
+
+export type BookView = 'cards' | 'list'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export const FONT_SIZES = [100, 115, 130] as const
@@ -9,10 +12,22 @@ interface Preferences {
   /** Index in FONT_SIZES */
   fontStep: number
   sort: SortKey
+  /** Darstellung der Bücherliste. */
+  bookView: BookView
+  groupByAuthor: boolean
+  /** Gliederung der Einträge in der Buchansicht ('auto' = je nach Buch). */
+  grouping: ClippingGrouping
 }
 
 const STORAGE_KEY = 'kindle-clippings:prefs'
-const defaults: Preferences = { theme: 'system', fontStep: 0, sort: 'title' }
+const defaults: Preferences = {
+  theme: 'system',
+  fontStep: 0,
+  sort: 'title',
+  bookView: 'cards',
+  groupByAuthor: false,
+  grouping: 'auto',
+}
 
 function read(): Preferences {
   try {
@@ -28,6 +43,11 @@ function read(): Preferences {
       sort: ['title', 'author', 'count', 'recent'].includes(raw.sort as string)
         ? raw.sort!
         : defaults.sort,
+      bookView: raw.bookView === 'list' ? 'list' : defaults.bookView,
+      groupByAuthor: raw.groupByAuthor === true,
+      grouping: ['auto', 'month', 'position', 'none'].includes(raw.grouping as string)
+        ? raw.grouping!
+        : defaults.grouping,
     }
   } catch {
     return { ...defaults }

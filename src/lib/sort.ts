@@ -33,7 +33,7 @@ export function sortBooks(books: readonly Book[], key: SortKey): Book[] {
   }
 }
 
-function lastName(book: Book): string {
+export function lastName(book: Book): string {
   // Der Originalautor steht als "Nachname, Vorname" in der Datei; sonst letztes Wort.
   const raw = book.author ?? ''
   return raw.includes(',') ? raw.split(',')[0]!.trim() : (raw.split(/\s+/).pop() ?? '')

@@ -23,7 +23,10 @@ test('Bücherliste und Buchansicht laufen nicht über den Rand', async ({ page }
   expect(await noHorizontalScroll(page)).toBe(true)
   await page.getByTestId('search').fill('')
 
-  await page.getByRole('link', { name: /Moby Dick/ }).first().click()
+  await page
+    .getByRole('link', { name: /Moby Dick/ })
+    .first()
+    .click()
   await expect(page.getByTestId('book-title')).toBeVisible()
   expect(await noHorizontalScroll(page)).toBe(true)
 })
@@ -31,7 +34,9 @@ test('Bücherliste und Buchansicht laufen nicht über den Rand', async ({ page }
 test('Eingabefelder sind mindestens 16px groß (kein Zoom auf iOS)', async ({ page }) => {
   await loadSample(page)
   for (const id of ['search', 'sort']) {
-    const size = await page.getByTestId(id).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    const size = await page
+      .getByTestId(id)
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
     expect(size).toBeGreaterThanOrEqual(16)
   }
 })
@@ -43,4 +48,20 @@ test('Bedienelemente sind groß genug zum Tippen', async ({ page }) => {
     expect(box!.height).toBeGreaterThanOrEqual(36)
     expect(box!.width).toBeGreaterThanOrEqual(36)
   }
+})
+
+test('Listenansicht, Autorengruppen und Gliederung laufen nicht über den Rand', async ({
+  page,
+}) => {
+  await loadSample(page)
+  await page.getByTestId('view-list').click()
+  await page.getByTestId('group-author').check()
+  expect(await noHorizontalScroll(page)).toBe(true)
+
+  await page
+    .getByRole('link', { name: /Moby Dick/ })
+    .first()
+    .click()
+  await page.getByTestId('group-position').click()
+  expect(await noHorizontalScroll(page)).toBe(true)
 })
