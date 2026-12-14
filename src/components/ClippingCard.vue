@@ -41,7 +41,7 @@ defineProps<{
       <time v-if="clipping.addedAt" :datetime="clipping.addedAt.toISOString()">
         {{ formatDate(clipping.addedAt) }}
       </time>
-      <CopyButton class="copy" :text="() => clippingToText(book, clipping)" />
+      <CopyButton class="copy no-print" :text="() => clippingToText(book, clipping)" />
     </footer>
   </article>
 </template>

@@ -1,22 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import BookCover from '@/components/BookCover.vue'
 import ClippingCard from '@/components/ClippingCard.vue'
 import FileDrop from '@/components/FileDrop.vue'
 import HighlightedText from '@/components/HighlightedText.vue'
+import ImportProgress from '@/components/ImportProgress.vue'
 import RichText from '@/components/RichText.vue'
 import { clearBookInfoCache, coverProblem } from '@/composables/useBookInfo'
 import { t } from '@/i18n'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
 import { countBooks, countClippings, formatDate } from '@/lib/format'
+import { ImportError } from '@/lib/importFile'
 import { groupBooksByAuthor } from '@/lib/group'
 import { pickRandomQuote, type RandomQuote } from '@/lib/quote'
 import { bookMatches, queryTerms, searchClippings } from '@/lib/search'
 import { SORT_KEYS, sortBooks } from '@/lib/sort'
 
-const { books, result, fileName, persisted, isSample, importFile, loadSample, clear } = useLibrary()
+const { books, result, fileName, persisted, isSample, importing, importFile, loadSample, clear } =
+  useLibrary()
 const { prefs } = usePreferences()
 
 const query = ref('')
@@ -57,15 +60,56 @@ function newQuote() {
 }
 watch(books, newQuote, { immediate: true })
 
+// Trefferzahl für Screenreader, leicht verzögert, damit nicht jeder Tastendruck angesagt wird.
+const searchStatus = ref('')
+let statusTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  [terms, matchingBooks, hits],
+  () => {
+    clearTimeout(statusTimer)
+    if (!terms.value.length) {
+      searchStatus.value = ''
+      return
+    }
+    statusTimer = setTimeout(() => {
+      searchStatus.value = hasNoResults.value
+        ? t('home.search.none', { query: query.value.trim() })
+        : t('home.search.status', {
+            books: countBooks(matchingBooks.value.length),
+            hits: countClippings(hits.value.length),
+          })
+    }, 400)
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => clearTimeout(statusTimer))
+
+const hasNoResults = computed(
+  () => terms.value.length > 0 && !matchingBooks.value.length && !hits.value.length,
+)
+
+function resetSearch() {
+  query.value = ''
+  document.querySelector<HTMLInputElement>('[data-testid=search]')?.focus()
+}
+
+const errorTip = ref(false)
 async function onFile(file: File) {
   error.value = null
+  errorTip.value = false
   try {
     await importFile(file)
-    if (!books.value.length) {
-      error.value = t('home.error.empty')
-    }
-  } catch {
-    error.value = t('home.error.read')
+  } catch (e) {
+    const code = e instanceof ImportError ? e.code : 'read'
+    error.value = t(
+      {
+        emptyFile: 'home.error.emptyFile',
+        notText: 'home.error.notText',
+        notClippings: 'home.error.empty',
+        read: 'home.error.read',
+      }[code] as 'home.error.empty',
+    )
+    errorTip.value = code !== 'read'
   }
 }
 </script>
@@ -80,8 +124,12 @@ async function onFile(file: File) {
       <li>{{ t('home.step3') }}</li>
     </ol>
 
-    <FileDrop @file="onFile" />
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <ImportProgress v-if="importing" :progress="importing" />
+    <FileDrop v-else @file="onFile" />
+    <div v-if="error" class="error" role="alert" data-testid="import-error">
+      <p>{{ error }}</p>
+      <p v-if="errorTip" class="tip">{{ t('home.error.tip') }}</p>
+    </div>
 
     <p class="sample">
       {{ t('home.noFileYet') }}
@@ -125,7 +173,11 @@ async function onFile(file: File) {
     <p v-if="isSample" class="hint">
       {{ t('home.hint.sample') }}
     </p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <div v-if="error" class="error" role="alert" data-testid="import-error">
+      <p>{{ error }}</p>
+      <p v-if="errorTip" class="tip">{{ t('home.error.tip') }}</p>
+    </div>
+    <ImportProgress v-if="importing" :progress="importing" />
 
     <aside v-if="quote && !terms.length" class="quote" data-testid="random-quote">
       <p class="quote-label">{{ t('home.quote.label') }}</p>
@@ -150,6 +202,9 @@ async function onFile(file: File) {
         :aria-label="t('home.search.label')"
         data-testid="search"
       />
+      <p class="sr-only" role="status" aria-live="polite" data-testid="search-status">
+        {{ searchStatus }}
+      </p>
       <label class="sort">
         <span>{{ t('home.sort') }}</span>
         <select v-model="prefs.sort" data-testid="sort">
@@ -160,7 +215,15 @@ async function onFile(file: File) {
       </label>
     </div>
 
-    <h2 v-if="terms.length" class="section-title">
+    <div v-if="hasNoResults" class="no-results" data-testid="no-results">
+      <p class="no-results-title">{{ t('home.search.none', { query: query.trim() }) }}</p>
+      <p>{{ t('home.search.noneTip') }}</p>
+      <button type="button" class="link-button" data-testid="reset-search" @click="resetSearch">
+        {{ t('home.search.reset') }}
+      </button>
+    </div>
+
+    <h2 v-if="terms.length && !hasNoResults" class="section-title">
       {{ t('home.books') }} <span class="count">({{ matchingBooks.length }})</span>
     </h2>
     <div class="view-controls">
@@ -233,7 +296,7 @@ async function onFile(file: File) {
       </p>
     </div>
 
-    <div class="books" :class="prefs.bookView" data-testid="book-list">
+    <div v-if="!importing" class="books" :class="prefs.bookView" data-testid="book-list">
       <section v-for="group in groups" :key="group.key" class="group" data-testid="author-group">
         <h3 v-if="prefs.groupByAuthor" class="group-title">
           <button
@@ -277,10 +340,10 @@ async function onFile(file: File) {
         </ul>
       </section>
     </div>
-    <p v-if="!matchingBooks.length" class="hint">{{ t('home.noBook') }}</p>
+    <p v-if="!matchingBooks.length && !hasNoResults" class="hint">{{ t('home.noBook') }}</p>
 
     <template v-if="terms.length">
-      <h2 class="section-title" data-testid="hits-title">
+      <h2 v-if="!hasNoResults" class="section-title" data-testid="hits-title">
         {{ t('home.hits') }} <span class="count">({{ hits.length }})</span>
       </h2>
       <ClippingCard
@@ -301,7 +364,7 @@ async function onFile(file: File) {
       >
         {{ t('home.moreHits', { n: Math.min(30, hits.length - hitLimit) }) }}
       </button>
-      <p v-if="!hits.length" class="hint">{{ t('home.noHits') }}</p>
+      <p v-if="!hits.length && !hasNoResults" class="hint">{{ t('home.noHits') }}</p>
     </template>
   </section>
 </template>
@@ -663,5 +726,33 @@ async function onFile(file: File) {
 
 .error {
   color: #c0392b;
+}
+
+.error p {
+  margin: 0.25rem 0;
+}
+
+.error .tip {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.no-results {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.no-results p {
+  margin: 0.25rem 0;
+}
+
+.no-results-title {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 </style>

@@ -85,6 +85,10 @@ function download() {
   URL.revokeObjectURL(url)
 }
 
+function print() {
+  window.print()
+}
+
 function go(target?: { id: string }) {
   if (target) router.push({ name: 'book', params: { id: target.id } })
 }
@@ -113,7 +117,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <RouterLink to="/" class="back">{{ t('book.back') }}</RouterLink>
+  <RouterLink to="/" class="back no-print">{{ t('book.back') }}</RouterLink>
 
   <template v-if="book">
     <header class="book-header">
@@ -132,14 +136,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </div>
     </header>
 
-    <div class="actions">
+    <div class="actions no-print">
       <CopyButton :text="() => bookToMarkdown(book!)" :label="t('book.copyMarkdown')" />
       <button type="button" class="action" data-testid="download-md" @click="download">
         {{ t('book.downloadMarkdown') }}
       </button>
+      <button type="button" class="action" data-testid="print" @click="print">
+        {{ t('book.print') }}
+      </button>
     </div>
 
-    <div v-if="types.length > 1" class="filters" role="group" :aria-label="t('book.filter.label')">
+    <div
+      v-if="types.length > 1"
+      class="filters no-print"
+      role="group"
+      :aria-label="t('book.filter.label')"
+    >
       <button type="button" :aria-pressed="filter === 'all'" @click="filter = 'all'">
         {{ t('book.filter.all') }} ({{ book.clippings.length }})
       </button>
@@ -154,7 +166,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </button>
     </div>
 
-    <div class="grouping" role="group" :aria-label="t('book.group.label')">
+    <div class="grouping no-print" role="group" :aria-label="t('book.group.label')">
       <span class="grouping-label">{{ t('book.group.title') }}</span>
       <button
         v-for="g in GROUPINGS"
@@ -187,7 +199,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       />
     </section>
 
-    <nav class="pager" :aria-label="t('book.pager.label')">
+    <nav class="pager no-print" :aria-label="t('book.pager.label')">
       <RouterLink
         v-if="neighbours.prev"
         :to="{ name: 'book', params: { id: neighbours.prev.id } }"

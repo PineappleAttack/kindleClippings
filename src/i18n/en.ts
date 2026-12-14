@@ -31,6 +31,18 @@ export const en: Record<MessageKey, Message> = {
     'The file is then stored in your browser, so you do not have to load it again every time.',
   'home.error.empty': 'No Kindle entries were found in this file.',
   'home.error.read': 'The file could not be read.',
+  'home.error.emptyFile': 'The file is empty.',
+  'home.error.notText': 'This is not a text file.',
+  'home.error.tip':
+    'Tip: You are looking for the file “My Clippings.txt” in the “documents” folder of your Kindle. It only exists once you have highlighted something on the device.',
+  'import.label': 'Loading progress',
+  'import.reading': 'Reading file … {n}%',
+  'import.parsing': 'Processing entries …',
+  'home.search.status': 'Found: {books}, {hits}',
+  'home.search.none': 'No matches for “{query}”',
+  'home.search.noneTip':
+    'Tip: Check the spelling or use fewer or shorter words. All search terms must appear.',
+  'home.search.reset': 'Clear search',
   'home.summary.fromFile': 'from {name}',
   'home.summary.sample': 'sample data',
   'home.summary.skipped': '({n} unreadable)',
@@ -90,6 +102,7 @@ export const en: Record<MessageKey, Message> = {
   'book.prev': '← Previous book',
   'book.next': 'Next book →',
   'book.missing': 'This book is not loaded.',
+  'book.print': 'Print',
   'book.loadFile': 'Load clippings file',
   'book.fallbackName': 'Book',
 
