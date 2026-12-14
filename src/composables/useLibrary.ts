@@ -1,0 +1,71 @@
+import { computed, shallowRef } from 'vue'
+import { parseClippings, type ParseResult } from '@/lib/parseClippings'
+
+const STORAGE_KEY = 'kindle-clippings:raw'
+const NAME_KEY = 'kindle-clippings:name'
+
+const result = shallowRef<ParseResult | null>(null)
+const fileName = shallowRef<string | null>(null)
+const persisted = shallowRef(false)
+let restored = false
+
+function load(text: string, name: string | null) {
+  result.value = parseClippings(text)
+  fileName.value = name
+}
+
+function restore() {
+  if (restored) return
+  restored = true
+  try {
+    const text = localStorage.getItem(STORAGE_KEY)
+    if (text) {
+      load(text, localStorage.getItem(NAME_KEY))
+      persisted.value = true
+    }
+  } catch {
+    // Kein Zugriff auf localStorage (z. B. privater Modus): einfach ohne Speicherung weiter.
+  }
+}
+
+/** Gemeinsamer Zustand der geladenen Clippings-Datei, im Browser gespeichert. */
+export function useLibrary() {
+  restore()
+
+  async function importFile(file: File) {
+    const text = await file.text()
+    load(text, file.name)
+    try {
+      localStorage.setItem(STORAGE_KEY, text)
+      localStorage.setItem(NAME_KEY, file.name)
+      persisted.value = true
+    } catch {
+      // Datei zu groß für localStorage: Anzeige funktioniert trotzdem, nur ohne Speicherung.
+      persisted.value = false
+    }
+  }
+
+  function clear() {
+    result.value = null
+    fileName.value = null
+    persisted.value = false
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+      localStorage.removeItem(NAME_KEY)
+    } catch {
+      // ignorieren
+    }
+  }
+
+  const books = computed(() => result.value?.books ?? [])
+
+  return {
+    result,
+    books,
+    fileName,
+    persisted,
+    importFile,
+    clear,
+    findBook: (id: string) => books.value.find((b) => b.id === id),
+  }
+}

@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Testdaten behalten BOM und CRLF wie vom Kindle
+src/lib/__tests__/fixtures/*.txt -text
