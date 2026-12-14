@@ -201,9 +201,12 @@ export function parseClippings(text: string): ParseResult {
   const books: Book[] = [...grouped.entries()].map(([id, g]) => {
     const clippings = attachNotes(dedupeHighlights(g.items)).sort(compareClippings)
     for (const c of clippings) c.notes.sort(compareClippings)
-    const dates = g.items
-      .map((c) => c.addedAt?.getTime())
-      .filter((t): t is number => t !== undefined)
+    // Kein Math.max(...dates): Der Spread sprengt bei sehr vielen Einträgen den Stack.
+    let latest: number | undefined
+    for (const c of g.items) {
+      const t = c.addedAt?.getTime()
+      if (t !== undefined && (latest === undefined || t > latest)) latest = t
+    }
     return {
       id,
       title: g.title,
@@ -211,7 +214,7 @@ export function parseClippings(text: string): ParseResult {
       author: g.author,
       displayAuthor: cleanAuthor(g.author),
       clippings,
-      lastAddedAt: dates.length ? new Date(Math.max(...dates)) : undefined,
+      lastAddedAt: latest !== undefined ? new Date(latest) : undefined,
     }
   })
 
