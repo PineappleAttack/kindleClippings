@@ -13,3 +13,7 @@ npm run test:unit  # Unit-Tests (Vitest)
 npm run build      # Typprüfung und Produktions-Build nach dist/
 npm run lint       # oxlint + ESLint
 ```
+
+## Veröffentlichung
+
+Jeder Push auf `master` baut die App und veröffentlicht sie über GitHub Pages (`.github/workflows/deploy.yml`). Einmalig im Repository unter *Settings → Pages* als Quelle **GitHub Actions** auswählen. Danach läuft die Seite unter `https://<benutzer>.github.io/kindleClippings/`.
