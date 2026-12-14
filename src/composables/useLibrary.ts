@@ -1,5 +1,6 @@
 import { computed, shallowRef } from 'vue'
 import { parseClippings, type ParseResult } from '@/lib/parseClippings'
+import { SAMPLE_CLIPPINGS } from '@/lib/sampleData'
 
 const STORAGE_KEY = 'kindle-clippings:raw'
 const NAME_KEY = 'kindle-clippings:name'
@@ -7,11 +8,13 @@ const NAME_KEY = 'kindle-clippings:name'
 const result = shallowRef<ParseResult | null>(null)
 const fileName = shallowRef<string | null>(null)
 const persisted = shallowRef(false)
+const isSample = shallowRef(false)
 let restored = false
 
 function load(text: string, name: string | null) {
   result.value = parseClippings(text)
   fileName.value = name
+  isSample.value = false
 }
 
 function restore() {
@@ -32,6 +35,13 @@ function restore() {
 export function useLibrary() {
   restore()
 
+  /** Zeigt Beispieldaten, ohne sie zu speichern. */
+  function loadSample() {
+    load(SAMPLE_CLIPPINGS, 'Beispieldaten')
+    isSample.value = true
+    persisted.value = false
+  }
+
   async function importFile(file: File) {
     const text = await file.text()
     load(text, file.name)
@@ -49,6 +59,7 @@ export function useLibrary() {
     result.value = null
     fileName.value = null
     persisted.value = false
+    isSample.value = false
     try {
       localStorage.removeItem(STORAGE_KEY)
       localStorage.removeItem(NAME_KEY)
@@ -64,6 +75,8 @@ export function useLibrary() {
     books,
     fileName,
     persisted,
+    isSample,
+    loadSample,
     importFile,
     clear,
     findBook: (id: string) => books.value.find((b) => b.id === id),

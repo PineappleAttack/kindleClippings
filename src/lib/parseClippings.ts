@@ -1,5 +1,6 @@
 import type { Book, Clipping, ClippingType, LocationRange } from './types'
 import { parseKindleDate } from './parseDate'
+import { cleanAuthor, cleanTitle } from './display'
 
 const SEPARATOR = /^={10}\s*$/m
 
@@ -206,7 +207,9 @@ export function parseClippings(text: string): ParseResult {
     return {
       id,
       title: g.title,
+      displayTitle: cleanTitle(g.title),
       author: g.author,
+      displayAuthor: cleanAuthor(g.author),
       clippings,
       lastAddedAt: dates.length ? new Date(Math.max(...dates)) : undefined,
     }

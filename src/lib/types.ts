@@ -21,8 +21,13 @@ export interface Clipping {
 
 export interface Book {
   id: string
+  /** Titel wie in der Datei. */
   title: string
+  /** Aufgeräumter Titel für die Anzeige (ohne ".mobi", "(German Edition)" usw.). */
+  displayTitle: string
   author?: string
+  /** Autor als "Vorname Nachname" für die Anzeige. */
+  displayAuthor?: string
   clippings: Clipping[]
   lastAddedAt?: Date
 }

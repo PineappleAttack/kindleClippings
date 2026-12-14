@@ -1,16 +1,27 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import BookCover from '@/components/BookCover.vue'
 import ClippingCard from '@/components/ClippingCard.vue'
+import CopyButton from '@/components/CopyButton.vue'
 import { useLibrary } from '@/composables/useLibrary'
+import { usePreferences } from '@/composables/usePreferences'
+import { bookToMarkdown, markdownFileName } from '@/lib/export'
 import { TYPE_LABELS, pluralize } from '@/lib/format'
+import { queryTerms } from '@/lib/search'
+import { sortBooks } from '@/lib/sort'
 import type { ClippingType } from '@/lib/types'
 
 const props = defineProps<{ id: string }>()
-const { findBook } = useLibrary()
+const route = useRoute()
+const router = useRouter()
+const { books, findBook } = useLibrary()
+const { prefs } = usePreferences()
 
 const book = computed(() => findBook(props.id))
 const filter = ref<ClippingType | 'all'>('all')
+
+const terms = computed(() => queryTerms(typeof route.query.q === 'string' ? route.query.q : ''))
 
 const counts = computed(() => {
   const c: Partial<Record<ClippingType, number>> = {}
@@ -23,6 +34,50 @@ const types = computed(() => (Object.keys(counts.value) as ClippingType[]).sort(
 const visible = computed(() =>
   (book.value?.clippings ?? []).filter((c) => filter.value === 'all' || c.type === filter.value),
 )
+
+// Vorheriges und nächstes Buch in der Reihenfolge der Bücherliste.
+const neighbours = computed(() => {
+  const list = sortBooks(books.value, prefs.sort)
+  const i = list.findIndex((b) => b.id === props.id)
+  return { prev: i > 0 ? list[i - 1] : undefined, next: i >= 0 ? list[i + 1] : undefined }
+})
+
+function download() {
+  if (!book.value) return
+  const blob = new Blob([bookToMarkdown(book.value)], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = markdownFileName(book.value)
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function go(target?: { id: string }) {
+  if (target) router.push({ name: 'book', params: { id: target.id } })
+}
+
+function onKey(e: KeyboardEvent) {
+  const el = e.target as HTMLElement | null
+  if (e.altKey || e.ctrlKey || e.metaKey || el?.matches('input, select, textarea')) return
+  if (e.key === 'ArrowLeft') go(neighbours.value.prev)
+  if (e.key === 'ArrowRight') go(neighbours.value.next)
+}
+
+function scrollToFirstMatch() {
+  if (!terms.value.length) return
+  nextTick(() => document.querySelector('main mark')?.scrollIntoView({ block: 'center' }))
+}
+
+watch(
+  () => props.id,
+  () => (filter.value = 'all'),
+)
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  scrollToFirstMatch()
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
@@ -30,9 +85,20 @@ const visible = computed(() =>
 
   <template v-if="book">
     <header class="book-header">
-      <h1>{{ book.title }}</h1>
-      <p v-if="book.author" class="author">{{ book.author }}</p>
+      <BookCover :title="book.displayTitle" large />
+      <div>
+        <h1 data-testid="book-title">{{ book.displayTitle }}</h1>
+        <p v-if="book.displayAuthor" class="author">{{ book.displayAuthor }}</p>
+        <p class="count">{{ pluralize(book.clippings.length, 'Eintrag', 'Einträge') }}</p>
+      </div>
     </header>
+
+    <div class="actions">
+      <CopyButton :text="() => bookToMarkdown(book!)" label="Als Markdown kopieren" />
+      <button type="button" class="action" data-testid="download-md" @click="download">
+        Als .md herunterladen
+      </button>
+    </div>
 
     <div v-if="types.length > 1" class="filters" role="group" aria-label="Einträge filtern">
       <button type="button" :aria-pressed="filter === 'all'" @click="filter = 'all'">
@@ -48,9 +114,31 @@ const visible = computed(() =>
         {{ TYPE_LABELS[t] }} ({{ counts[t] }})
       </button>
     </div>
-    <p v-else class="count">{{ pluralize(book.clippings.length, 'Eintrag', 'Einträge') }}</p>
 
-    <ClippingCard v-for="c in visible" :key="c.index" :clipping="c" />
+    <ClippingCard v-for="c in visible" :key="c.index" :clipping="c" :book="book" :terms="terms" />
+
+    <nav class="pager" aria-label="Weitere Bücher">
+      <RouterLink
+        v-if="neighbours.prev"
+        :to="{ name: 'book', params: { id: neighbours.prev.id } }"
+        rel="prev"
+        data-testid="prev-book"
+      >
+        <small>← Vorheriges Buch</small>
+        {{ neighbours.prev.displayTitle }}
+      </RouterLink>
+      <span v-else />
+      <RouterLink
+        v-if="neighbours.next"
+        :to="{ name: 'book', params: { id: neighbours.next.id } }"
+        rel="next"
+        class="next"
+        data-testid="next-book"
+      >
+        <small>Nächstes Buch →</small>
+        {{ neighbours.next.displayTitle }}
+      </RouterLink>
+    </nav>
   </template>
 
   <p v-else class="missing">
@@ -62,8 +150,15 @@ const visible = computed(() =>
 .back {
   display: inline-block;
   margin-bottom: 1rem;
+  padding: 0.3rem 0;
   text-decoration: none;
   font-size: 0.9rem;
+}
+
+.book-header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
 }
 
 h1 {
@@ -71,6 +166,7 @@ h1 {
   font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
   font-size: 1.75rem;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .author,
@@ -80,15 +176,18 @@ h1 {
   margin: 0.25rem 0 0;
 }
 
+.actions,
 .filters {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 1.25rem 0 0.25rem;
+  margin-top: 1.25rem;
 }
 
+.action,
 .filters button {
-  padding: 0.3rem 0.8rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.8rem;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
@@ -98,9 +197,52 @@ h1 {
   cursor: pointer;
 }
 
+.action:hover {
+  border-color: var(--accent);
+}
+
 .filters button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--bg);
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.pager a {
+  display: grid;
+  max-width: 48%;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-family: Georgia, 'Iowan Old Style', serif;
+  overflow-wrap: anywhere;
+}
+
+.pager a:hover {
+  border-color: var(--accent);
+}
+
+.pager small {
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+}
+
+.pager .next {
+  text-align: right;
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  h1 {
+    font-size: 1.4rem;
+  }
 }
 </style>

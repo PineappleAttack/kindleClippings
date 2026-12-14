@@ -4,16 +4,26 @@
   --muted: #6b6b6b;
   --border: #e4e1da;
   --accent: #b5651d;
-  color-scheme: light dark;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #1c1b19;
+  --text: #e8e6e1;
+  --muted: #a19e97;
+  --border: #3a3833;
+  --accent: #e0995a;
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #1c1b19;
     --text: #e8e6e1;
     --muted: #a19e97;
     --border: #3a3833;
     --accent: #e0995a;
+    color-scheme: dark;
   }
 }
 
@@ -44,4 +54,22 @@ body {
 
 a {
   color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 16px verhindert das automatische Hineinzoomen auf iOS. */
+input,
+select,
+button {
+  font-size: max(1rem, 16px);
+}
+
+@media (max-width: 600px) {
+  #app {
+    padding: 0 0.9rem 2.5rem;
+  }
 }
