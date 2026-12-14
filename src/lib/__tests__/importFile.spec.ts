@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ImportError, importClippingsFile, looksBinary, readFileText } from '../importFile'
+import {
+  ImportError,
+  importClippingsFile,
+  looksBinary,
+  readFileText,
+  type ImportProgress,
+} from '../importFile'
 
 const file = (content: BlobPart, name = 'My Clippings.txt') => new File([content], name)
 const VALID =
@@ -16,7 +22,7 @@ async function codeOf(f: File) {
 
 describe('importClippingsFile', () => {
   it('liest eine gültige Datei und meldet den Fortschritt', async () => {
-    const onProgress = vi.fn()
+    const onProgress = vi.fn<(p: ImportProgress) => void>()
     const { result } = await importClippingsFile(file(VALID), onProgress)
     expect(result.books).toHaveLength(1)
     const phases = onProgress.mock.calls.map(([p]) => p.phase)
