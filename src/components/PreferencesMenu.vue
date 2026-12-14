@@ -1,19 +1,29 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { FONT_SIZES, usePreferences } from '@/composables/usePreferences'
+import { locale, setLocale, t } from '@/i18n'
 
 const { prefs, cycleTheme, changeFont } = usePreferences()
 
-const THEME_LABELS = { system: 'Automatisch', light: 'Hell', dark: 'Dunkel' } as const
-const themeLabel = computed(() => THEME_LABELS[prefs.theme])
+const themeLabel = computed(() => t(`prefs.theme.${prefs.theme}`))
+const otherLocale = computed(() => (locale.value === 'de' ? 'en' : 'de'))
 </script>
 
 <template>
-  <div class="prefs" role="group" aria-label="Darstellung">
+  <div class="prefs" role="group" :aria-label="t('prefs.group')">
+    <button
+      type="button"
+      data-testid="lang-toggle"
+      :title="t('prefs.language.title')"
+      :aria-label="t('prefs.language.title')"
+      @click="setLocale(otherLocale)"
+    >
+      <span aria-hidden="true">🌐</span> {{ locale.toUpperCase() }}
+    </button>
     <button
       type="button"
       data-testid="theme-toggle"
-      :title="`Design wechseln (aktuell: ${themeLabel})`"
+      :title="t('prefs.theme.title', { theme: themeLabel })"
       @click="cycleTheme"
     >
       <span aria-hidden="true">◐</span> {{ themeLabel }}
@@ -21,7 +31,7 @@ const themeLabel = computed(() => THEME_LABELS[prefs.theme])
     <button
       type="button"
       data-testid="font-smaller"
-      aria-label="Schrift verkleinern"
+      :aria-label="t('prefs.font.smaller')"
       :disabled="prefs.fontStep === 0"
       @click="changeFont(-1)"
     >
@@ -30,7 +40,7 @@ const themeLabel = computed(() => THEME_LABELS[prefs.theme])
     <button
       type="button"
       data-testid="font-larger"
-      aria-label="Schrift vergrößern"
+      :aria-label="t('prefs.font.larger')"
       :disabled="prefs.fontStep === FONT_SIZES.length - 1"
       @click="changeFont(1)"
     >

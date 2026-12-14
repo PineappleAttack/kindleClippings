@@ -17,6 +17,8 @@ interface Preferences {
   groupByAuthor: boolean
   /** Gliederung der Einträge in der Buchansicht ('auto' = je nach Buch). */
   grouping: ClippingGrouping
+  /** Cover und Infos von Open Library laden (sendet Titel und Autor dorthin). Standardmäßig aus. */
+  fetchCovers: boolean
 }
 
 const STORAGE_KEY = 'kindle-clippings:prefs'
@@ -27,6 +29,7 @@ const defaults: Preferences = {
   bookView: 'cards',
   groupByAuthor: false,
   grouping: 'auto',
+  fetchCovers: false,
 }
 
 function read(): Preferences {
@@ -48,6 +51,7 @@ function read(): Preferences {
       grouping: ['auto', 'month', 'position', 'none'].includes(raw.grouping as string)
         ? raw.grouping!
         : defaults.grouping,
+      fetchCovers: raw.fetchCovers === true,
     }
   } catch {
     return { ...defaults }

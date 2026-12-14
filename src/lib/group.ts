@@ -1,3 +1,4 @@
+import { intlLocale, t } from '@/i18n'
 import { lastName, type SortKey } from './sort'
 import type { Book, Clipping } from './types'
 
@@ -17,12 +18,9 @@ export interface ClippingGroup {
   clippings: Clipping[]
 }
 
-export const NO_AUTHOR = 'Autor unbekannt'
-export const NO_DATE = 'Ohne Datum'
-export const NO_POSITION = 'Ohne Position'
-
 const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true })
-const monthFormat = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
+const formatMonth = (date: Date) =>
+  new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(date)
 
 /**
  * Gruppiert bereits sortierte Bücher nach Autor. Bei Sortierung nach Titel oder Autor stehen
@@ -35,7 +33,7 @@ export function groupBooksByAuthor(sorted: readonly Book[], sort: SortKey): Book
     const key = book.displayAuthor ?? ''
     let group = map.get(key)
     if (!group) {
-      group = { key: key || '__none__', label: key || NO_AUTHOR, books: [] }
+      group = { key: key || '__none__', label: key || t('group.noAuthor'), books: [] }
       map.set(key, group)
     }
     group.books.push(book)
@@ -94,7 +92,7 @@ export function groupByMonth(clippings: readonly Clipping[]): ClippingGroup[] {
     if (!group) {
       group = {
         key: key || 'none',
-        label: c.addedAt ? monthFormat.format(c.addedAt) : NO_DATE,
+        label: c.addedAt ? formatMonth(c.addedAt) : t('group.noDate'),
         clippings: [],
       }
       map.set(key, group)
@@ -122,7 +120,7 @@ export function groupByPosition(clippings: readonly Clipping[]): ClippingGroup[]
   let missing: ClippingGroup | undefined
   for (const c of [...clippings].sort(byPosition)) {
     if (!c.location) {
-      missing ??= { key: 'none', label: NO_POSITION, clippings: [] }
+      missing ??= { key: 'none', label: t('group.noPosition'), clippings: [] }
       missing.clippings.push(c)
       continue
     }
@@ -131,7 +129,10 @@ export function groupByPosition(clippings: readonly Clipping[]): ClippingGroup[]
     if (!group) {
       group = {
         key: String(from),
-        label: `Position ${from.toLocaleString('de-DE')}–${(from + step - 1).toLocaleString('de-DE')}`,
+        label: t('group.position', {
+          from: from.toLocaleString(intlLocale.value),
+          to: (from + step - 1).toLocaleString(intlLocale.value),
+        }),
         clippings: [],
       }
       map.set(from, group)

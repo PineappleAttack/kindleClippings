@@ -4,11 +4,13 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BookCover from '@/components/BookCover.vue'
 import ClippingCard from '@/components/ClippingCard.vue'
 import CopyButton from '@/components/CopyButton.vue'
+import { peekBookInfo, requestBookInfo, retryTick } from '@/composables/useBookInfo'
+import { locale, t } from '@/i18n'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
 import { groupClippings, resolveGrouping, type ClippingGrouping } from '@/lib/group'
 import { bookToMarkdown, markdownFileName } from '@/lib/export'
-import { TYPE_LABELS, pluralize } from '@/lib/format'
+import { countClippings, typeLabel } from '@/lib/format'
 import { queryTerms } from '@/lib/search'
 import { sortBooks } from '@/lib/sort'
 import type { ClippingType } from '@/lib/types'
@@ -38,11 +40,32 @@ const visible = computed(() =>
 
 const grouping = computed(() => resolveGrouping(prefs.grouping, book.value?.clippings ?? []))
 const groups = computed(() => groupClippings(visible.value, grouping.value))
-const GROUPINGS: { key: Exclude<ClippingGrouping, 'auto'>; label: string }[] = [
-  { key: 'month', label: 'Nach Monat' },
-  { key: 'position', label: 'Nach Position' },
-  { key: 'none', label: 'Keine' },
-]
+const GROUPINGS: Exclude<ClippingGrouping, 'auto'>[] = ['month', 'position', 'none']
+
+// Zusatzinfos von Open Library, nur wenn die Option aktiv ist (die Cover-Komponente stößt die Suche an).
+watch(
+  [() => prefs.fetchCovers, book, retryTick],
+  () => {
+    if (prefs.fetchCovers && book.value) {
+      requestBookInfo(book.value.displayTitle, book.value.displayAuthor)
+    }
+  },
+  { immediate: true },
+)
+const info = computed(() =>
+  prefs.fetchCovers && book.value
+    ? peekBookInfo(book.value.displayTitle, book.value.displayAuthor)
+    : undefined,
+)
+const details = computed(() => {
+  const i = info.value
+  if (!i) return []
+  const rows: { label: string; value: string }[] = []
+  if (i.year) rows.push({ label: t('covers.year'), value: String(i.year) })
+  if (i.pages) rows.push({ label: t('covers.pages'), value: i.pages.toLocaleString(locale.value) })
+  if (i.subjects.length) rows.push({ label: t('covers.subjects'), value: i.subjects.join(', ') })
+  return rows
+})
 
 // Vorheriges und nächstes Buch in der Reihenfolge der Bücherliste.
 const neighbours = computed(() => {
@@ -90,51 +113,58 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <RouterLink to="/" class="back">← Alle Bücher</RouterLink>
+  <RouterLink to="/" class="back">{{ t('book.back') }}</RouterLink>
 
   <template v-if="book">
     <header class="book-header">
-      <BookCover :title="book.displayTitle" large />
+      <BookCover :title="book.displayTitle" :author="book.displayAuthor" large />
       <div>
         <h1 data-testid="book-title">{{ book.displayTitle }}</h1>
         <p v-if="book.displayAuthor" class="author">{{ book.displayAuthor }}</p>
-        <p class="count">{{ pluralize(book.clippings.length, 'Eintrag', 'Einträge') }}</p>
+        <p class="count">{{ countClippings(book.clippings.length) }}</p>
+        <dl v-if="details.length" class="details" data-testid="book-details">
+          <template v-for="row in details" :key="row.label">
+            <dt>{{ row.label }}</dt>
+            <dd>{{ row.value }}</dd>
+          </template>
+        </dl>
+        <p v-if="details.length" class="source">{{ t('covers.source') }}</p>
       </div>
     </header>
 
     <div class="actions">
-      <CopyButton :text="() => bookToMarkdown(book!)" label="Als Markdown kopieren" />
+      <CopyButton :text="() => bookToMarkdown(book!)" :label="t('book.copyMarkdown')" />
       <button type="button" class="action" data-testid="download-md" @click="download">
-        Als .md herunterladen
+        {{ t('book.downloadMarkdown') }}
       </button>
     </div>
 
-    <div v-if="types.length > 1" class="filters" role="group" aria-label="Einträge filtern">
+    <div v-if="types.length > 1" class="filters" role="group" :aria-label="t('book.filter.label')">
       <button type="button" :aria-pressed="filter === 'all'" @click="filter = 'all'">
-        Alle ({{ book.clippings.length }})
+        {{ t('book.filter.all') }} ({{ book.clippings.length }})
       </button>
       <button
-        v-for="t in types"
-        :key="t"
+        v-for="type in types"
+        :key="type"
         type="button"
-        :aria-pressed="filter === t"
-        @click="filter = t"
+        :aria-pressed="filter === type"
+        @click="filter = type"
       >
-        {{ TYPE_LABELS[t] }} ({{ counts[t] }})
+        {{ typeLabel(type) }} ({{ counts[type] }})
       </button>
     </div>
 
-    <div class="grouping" role="group" aria-label="Einträge gliedern">
-      <span class="grouping-label">Gliedern</span>
+    <div class="grouping" role="group" :aria-label="t('book.group.label')">
+      <span class="grouping-label">{{ t('book.group.title') }}</span>
       <button
         v-for="g in GROUPINGS"
-        :key="g.key"
+        :key="g"
         type="button"
-        :data-testid="`group-${g.key}`"
-        :aria-pressed="grouping === g.key"
-        @click="prefs.grouping = g.key"
+        :data-testid="`group-${g}`"
+        :aria-pressed="grouping === g"
+        @click="prefs.grouping = g"
       >
-        {{ g.label }}
+        {{ t(`book.group.${g}`) }}
       </button>
     </div>
 
@@ -157,14 +187,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       />
     </section>
 
-    <nav class="pager" aria-label="Weitere Bücher">
+    <nav class="pager" :aria-label="t('book.pager.label')">
       <RouterLink
         v-if="neighbours.prev"
         :to="{ name: 'book', params: { id: neighbours.prev.id } }"
         rel="prev"
         data-testid="prev-book"
       >
-        <small>← Vorheriges Buch</small>
+        <small>{{ t('book.prev') }}</small>
         {{ neighbours.prev.displayTitle }}
       </RouterLink>
       <span v-else />
@@ -175,18 +205,40 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         class="next"
         data-testid="next-book"
       >
-        <small>Nächstes Buch →</small>
+        <small>{{ t('book.next') }}</small>
         {{ neighbours.next.displayTitle }}
       </RouterLink>
     </nav>
   </template>
 
   <p v-else class="missing">
-    Dieses Buch ist nicht geladen. <RouterLink to="/">Clippings-Datei laden</RouterLink>
+    {{ t('book.missing') }} <RouterLink to="/">{{ t('book.loadFile') }}</RouterLink>
   </p>
 </template>
 
 <style scoped>
+.details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
+}
+
+.source {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .back {
   display: inline-block;
   margin-bottom: 1rem;

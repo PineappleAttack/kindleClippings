@@ -13,6 +13,8 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: 'http://localhost:4173',
+    // Die Oberfläche folgt der Browsersprache; die Tests prüfen die deutsche Fassung.
+    locale: 'de-DE',
     trace: 'on-first-retry',
   },
   projects: [
