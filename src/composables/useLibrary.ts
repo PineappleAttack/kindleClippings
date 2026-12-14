@@ -1,4 +1,5 @@
 import { computed, shallowRef } from 'vue'
+import { importClippingsFile, type ImportProgress } from '@/lib/importFile'
 import { parseClippings, type ParseResult } from '@/lib/parseClippings'
 import { SAMPLE_CLIPPINGS } from '@/lib/sampleData'
 
@@ -9,6 +10,8 @@ const result = shallowRef<ParseResult | null>(null)
 const fileName = shallowRef<string | null>(null)
 const persisted = shallowRef(false)
 const isSample = shallowRef(false)
+/** Gesetzt, solange eine Datei gelesen und ausgewertet wird. */
+const importing = shallowRef<ImportProgress | null>(null)
 let restored = false
 
 function load(text: string, name: string | null) {
@@ -43,8 +46,18 @@ export function useLibrary() {
   }
 
   async function importFile(file: File) {
-    const text = await file.text()
-    load(text, file.name)
+    importing.value = { phase: 'reading', fraction: 0 }
+    let text: string
+    try {
+      // Erst prüfen, dann übernehmen: Eine ungültige Datei lässt die geladene Bibliothek unberührt.
+      const imported = await importClippingsFile(file, (p) => (importing.value = p))
+      text = imported.text
+      result.value = imported.result
+      fileName.value = file.name
+      isSample.value = false
+    } finally {
+      importing.value = null
+    }
     try {
       localStorage.setItem(STORAGE_KEY, text)
       localStorage.setItem(NAME_KEY, file.name)
@@ -83,6 +96,7 @@ export function useLibrary() {
     fileName,
     persisted,
     isSample,
+    importing,
     loadSample,
     importFile,
     clear,

@@ -30,6 +30,18 @@ export const de = {
     'Die Datei wird danach im Browser gespeichert, du musst sie nicht jedes Mal neu laden.',
   'home.error.empty': 'In dieser Datei wurden keine Kindle-Einträge gefunden.',
   'home.error.read': 'Die Datei konnte nicht gelesen werden.',
+  'home.error.emptyFile': 'Die Datei ist leer.',
+  'home.error.notText': 'Das ist keine Textdatei.',
+  'home.error.tip':
+    'Tipp: Gesucht ist die Datei „My Clippings.txt“ im Ordner „documents“ deines Kindle. Sie entsteht erst, wenn du auf dem Gerät etwas markiert hast.',
+  'import.label': 'Fortschritt beim Laden',
+  'import.reading': 'Datei wird gelesen … {n} %',
+  'import.parsing': 'Einträge werden ausgewertet …',
+  'home.search.status': 'Gefunden: {books}, {hits}',
+  'home.search.none': 'Keine Treffer für „{query}“',
+  'home.search.noneTip':
+    'Tipp: Prüfe die Schreibweise oder nimm weniger oder kürzere Wörter. Es müssen alle Suchbegriffe vorkommen.',
+  'home.search.reset': 'Suche zurücksetzen',
   'home.summary.fromFile': 'aus {name}',
   'home.summary.sample': 'Beispieldaten',
   'home.summary.skipped': '({n} nicht lesbar)',
@@ -89,6 +101,7 @@ export const de = {
   'book.prev': '← Vorheriges Buch',
   'book.next': 'Nächstes Buch →',
   'book.missing': 'Dieses Buch ist nicht geladen.',
+  'book.print': 'Drucken',
   'book.loadFile': 'Clippings-Datei laden',
   'book.fallbackName': 'Buch',
 

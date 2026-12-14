@@ -4,7 +4,11 @@ import { DE_FILE, bookTitles, loadSample, uploadFile } from './helpers'
 test.describe('Start und Datei laden', () => {
   test('zeigt die Anleitung, bevor eine Datei geladen ist', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Kindle Clippings' }).or(page.getByText('Kindle Clippings').first())).toBeVisible()
+    await expect(
+      page
+        .getByRole('heading', { name: 'Kindle Clippings' })
+        .or(page.getByText('Kindle Clippings').first()),
+    ).toBeVisible()
     await expect(page.getByText('Kindle per USB-Kabel')).toBeVisible()
     await expect(page.getByText('My Clippings.txt hier ablegen')).toBeVisible()
     await expect(page.getByTestId('load-sample')).toBeVisible()
@@ -112,8 +116,7 @@ test.describe('Suche', () => {
     await search.fill('single wife')
     await expect(page.getByTestId('hits-title')).toContainText('(1)')
     await search.fill('single ishmael')
-    await expect(page.getByTestId('hits-title')).toContainText('(0)')
-    await expect(page.getByText('Keine passenden Markierungen')).toBeVisible()
+    await expect(page.getByTestId('no-results')).toContainText('Keine Treffer für „single ishmael“')
     await search.fill('berühmteste')
     await expect(page.getByTestId('hits-title')).toContainText('(1)')
   })
@@ -123,7 +126,7 @@ test.describe('Suche', () => {
     await page.getByTestId('search').fill('goethe')
     await expect(bookTitles(page)).toHaveText(['Faust'])
     await page.getByTestId('search').fill('gibtesnicht')
-    await expect(page.getByText('Kein Buch gefunden.')).toBeVisible()
+    await expect(page.getByTestId('no-results')).toBeVisible()
   })
 
   test('springt vom Treffer ins Buch und markiert den Begriff dort', async ({ page }) => {
@@ -198,7 +201,10 @@ test.describe('Buchansicht', () => {
   test('folgt der gewählten Sortierung beim Blättern', async ({ page }) => {
     await loadSample(page)
     await page.getByTestId('sort').selectOption('count')
-    await page.getByRole('link', { name: /^Faust/ }).first().click()
+    await page
+      .getByRole('link', { name: /^Faust/ })
+      .first()
+      .click()
     await expect(page.getByTestId('prev-book')).toHaveCount(0)
     await page.getByTestId('next-book').click()
     await expect(page.getByTestId('book-title')).toHaveText('Moby Dick: or, the White Whale')
@@ -266,7 +272,10 @@ test('hat keine Konsolenfehler im normalen Ablauf', async ({ page }) => {
   await loadSample(page)
   await page.getByTestId('search').fill('the')
   await page.getByTestId('search').fill('')
-  await page.getByRole('link', { name: /Pride and Prejudice/ }).first().click()
+  await page
+    .getByRole('link', { name: /Pride and Prejudice/ })
+    .first()
+    .click()
   await page.getByTestId('next-book').click()
   expect(errors).toEqual([])
 })
