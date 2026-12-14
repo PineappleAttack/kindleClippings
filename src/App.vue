@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
 import PreferencesMenu from '@/components/PreferencesMenu.vue'
+import { t } from '@/i18n'
 </script>
 
 <template>
   <header class="app-header">
-    <RouterLink to="/" class="app-title">Kindle Clippings</RouterLink>
+    <RouterLink to="/" class="app-title">{{ t('app.title') }}</RouterLink>
     <PreferencesMenu />
   </header>
   <main>

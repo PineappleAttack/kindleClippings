@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
+import { t } from '@/i18n'
 
 const props = defineProps<{ text: string | (() => string); label?: string }>()
 
@@ -36,7 +37,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <template>
   <button type="button" class="copy" @click="copy">
-    <span aria-live="polite">{{ copied ? 'Kopiert ✓' : (label ?? 'Kopieren') }}</span>
+    <span aria-live="polite">{{ copied ? t('copy.done') : (label ?? t('copy.copy')) }}</span>
   </button>
 </template>
 

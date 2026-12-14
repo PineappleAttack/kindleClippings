@@ -1,10 +1,18 @@
 # Kindle Clippings
 
-Funktionen: Volltextsuche über alle Markierungen, Sortierung der Bücher, zufälliges Zitat, Kopieren und Markdown-Export, Hell/Dunkel und Schriftgröße, Beispieldaten zum Ausprobieren.
+Funktionen: Volltextsuche über alle Markierungen, Sortierung der Bücher, zufälliges Zitat, Kopieren und Markdown-Export, Hell/Dunkel und Schriftgröße, Beispieldaten zum Ausprobieren, Oberfläche auf Deutsch und Englisch (Standard nach Browsersprache, umschaltbar), optional Buchcover und Details von Open Library.
 
 Liest die `My Clippings.txt` eines Kindle ein und zeigt die Markierungen, Notizen und Lesezeichen nach Buch sortiert an. Die Datei wird nur im Browser verarbeitet und nicht hochgeladen.
 
 Gebaut mit Vue 3, Vite und TypeScript, veröffentlicht über GitHub Pages.
+
+## Sprache
+
+Die Oberfläche gibt es auf Deutsch und Englisch. Beim ersten Besuch gilt die Browsersprache (Deutsch bei „de“, sonst Englisch), die Auswahl über den Sprachknopf oben rechts wird im Browser gespeichert. Die Texte stehen in `src/i18n/de.ts` und `src/i18n/en.ts`; ein Unit-Test stellt sicher, dass beide dieselben Schlüssel und Platzhalter haben. Die Playwright-Tests laufen mit deutscher Browsersprache.
+
+## Buchcover (optional)
+
+Standardmäßig aus. Wer die Option „Buchcover von Open Library laden“ aktiviert, sendet Titel und Autor der Bücher an `openlibrary.org` (Suche) und lädt Bilder von `covers.openlibrary.org`. Ohne Schalter gibt es keine externen Anfragen. Ergebnisse (auch „nicht gefunden“) werden in `localStorage` zwischengespeichert (Treffer 90 Tage, Fehlschläge 14 Tage, höchstens 300 Einträge) und lassen sich löschen. Bei Fehlern oder Offline-Betrieb bleiben die Platzhalter-Cover, es wird kurz pausiert und bei Rückkehr der Verbindung erneut versucht. Der Produktions-Build setzt per `<meta>` eine Content-Security-Policy (siehe `vite.config.ts`), die nur diese beiden Hosts sowie `*.archive.org` (Weiterleitung der Cover-Bilder) zusätzlich erlaubt.
 
 ## Entwicklung
 

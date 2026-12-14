@@ -1,5 +1,6 @@
 import type { Book, Clipping } from './types'
-import { TYPE_LABELS, formatPosition } from './format'
+import { t } from '@/i18n'
+import { formatPosition, typeLabel } from './format'
 
 function bookLabel(book: Book): string {
   return book.displayAuthor ? `${book.displayTitle} – ${book.displayAuthor}` : book.displayTitle
@@ -9,7 +10,7 @@ function bookLabel(book: Book): string {
 export function clippingToText(book: Book, clipping: Clipping): string {
   const lines: string[] = []
   if (clipping.content) lines.push(`„${clipping.content}“`)
-  for (const note of clipping.notes) lines.push(`Notiz: ${note.content}`)
+  for (const note of clipping.notes) lines.push(`${t('export.note')} ${note.content}`)
   const position = formatPosition(clipping)
   lines.push(`— ${bookLabel(book)}${position ? ` (${position})` : ''}`)
   return lines.join('\n\n')
@@ -27,8 +28,8 @@ export function bookToMarkdown(book: Book): string {
       .join('\n')
     const parts: string[] = []
     if (c.content) parts.push(text)
-    else parts.push(`**${TYPE_LABELS[c.type]}**`)
-    for (const n of c.notes) parts.push(`**Notiz:** ${n.content.replace(/\n/g, ' ')}`)
+    else parts.push(`**${typeLabel(c.type)}**`)
+    for (const n of c.notes) parts.push(`**${t('export.note')}** ${n.content.replace(/\n/g, ' ')}`)
     if (position) parts.push(`— ${position}`)
     out.push(parts.join('\n\n'))
   }
@@ -40,5 +41,5 @@ export function markdownFileName(book: Book): string {
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return `${base || 'Buch'}.md`
+  return `${base || t('book.fallbackName')}.md`
 }

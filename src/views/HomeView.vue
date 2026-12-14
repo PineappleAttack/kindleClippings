@@ -5,13 +5,16 @@ import BookCover from '@/components/BookCover.vue'
 import ClippingCard from '@/components/ClippingCard.vue'
 import FileDrop from '@/components/FileDrop.vue'
 import HighlightedText from '@/components/HighlightedText.vue'
+import RichText from '@/components/RichText.vue'
+import { clearBookInfoCache, coverProblem } from '@/composables/useBookInfo'
+import { t } from '@/i18n'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
-import { formatDate, pluralize } from '@/lib/format'
+import { countBooks, countClippings, formatDate } from '@/lib/format'
 import { groupBooksByAuthor } from '@/lib/group'
 import { pickRandomQuote, type RandomQuote } from '@/lib/quote'
 import { bookMatches, queryTerms, searchClippings } from '@/lib/search'
-import { SORT_LABELS, sortBooks, type SortKey } from '@/lib/sort'
+import { SORT_KEYS, sortBooks } from '@/lib/sort'
 
 const { books, result, fileName, persisted, isSample, importFile, loadSample, clear } = useLibrary()
 const { prefs } = usePreferences()
@@ -59,82 +62,73 @@ async function onFile(file: File) {
   try {
     await importFile(file)
     if (!books.value.length) {
-      error.value = 'In dieser Datei wurden keine Kindle-Einträge gefunden.'
+      error.value = t('home.error.empty')
     }
   } catch {
-    error.value = 'Die Datei konnte nicht gelesen werden.'
+    error.value = t('home.error.read')
   }
 }
 </script>
 
 <template>
   <section v-if="!books.length" class="intro">
-    <p class="lead">
-      Lade deine <code>My Clippings.txt</code> vom Kindle, um deine Markierungen und Notizen nach
-      Buch sortiert zu lesen. Alles bleibt in deinem Browser, nichts wird hochgeladen.
-    </p>
+    <p class="lead"><RichText k="home.lead" /></p>
 
     <ol class="steps">
-      <li>Kindle per USB-Kabel mit dem Computer verbinden.</li>
-      <li>
-        Im Laufwerk „Kindle“ den Ordner <code>documents</code> öffnen und
-        <code>My Clippings.txt</code> suchen.
-      </li>
-      <li>Die Datei hier ablegen oder auswählen.</li>
+      <li>{{ t('home.step1') }}</li>
+      <li><RichText k="home.step2" /></li>
+      <li>{{ t('home.step3') }}</li>
     </ol>
 
     <FileDrop @file="onFile" />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <p class="sample">
-      Noch keine Datei zur Hand?
+      {{ t('home.noFileYet') }}
       <button type="button" class="link-button" data-testid="load-sample" @click="loadSample">
-        Beispieldaten ausprobieren
+        {{ t('home.trySample') }}
       </button>
     </p>
 
     <details class="mobile-tip">
-      <summary>Am Handy oder Tablet</summary>
-      <p>
-        <strong>Android:</strong> Kindle per USB-C-Kabel (ggf. mit OTG-Adapter) anschließen, in der
-        Dateien-App das Laufwerk „Kindle“ → <code>documents</code> öffnen und
-        <code>My Clippings.txt</code> hier über „Datei auswählen“ laden.
-      </p>
-      <p>
-        <strong>iPhone und iPad:</strong> Der Kindle lässt sich nicht direkt anschließen. Kopiere
-        die Datei am Computer in einen Cloud-Ordner (z. B. iCloud Drive) und wähle sie hier aus.
-      </p>
-      <p>Die Datei wird danach im Browser gespeichert, du musst sie nicht jedes Mal neu laden.</p>
+      <summary>{{ t('home.mobile.title') }}</summary>
+      <p><RichText k="home.mobile.android" /></p>
+      <p><RichText k="home.mobile.ios" /></p>
+      <p>{{ t('home.mobile.stored') }}</p>
     </details>
   </section>
 
   <section v-else>
     <div class="toolbar">
       <p class="summary" data-testid="summary">
-        {{ pluralize(books.length, 'Buch', 'Bücher') }} ·
-        {{ pluralize(totalClippings, 'Eintrag', 'Einträge') }}
-        <span v-if="fileName" class="file">aus {{ fileName }}</span>
-        <span v-if="result?.skipped" class="file">({{ result.skipped }} nicht lesbar)</span>
+        {{ countBooks(books.length) }} · {{ countClippings(totalClippings) }}
+        <span v-if="isSample" class="file">{{
+          t('home.summary.fromFile', { name: t('home.summary.sample') })
+        }}</span>
+        <span v-else-if="fileName" class="file">{{
+          t('home.summary.fromFile', { name: fileName })
+        }}</span>
+        <span v-if="result?.skipped" class="file">{{
+          t('home.summary.skipped', { n: result.skipped })
+        }}</span>
       </p>
       <div class="actions">
         <FileDrop compact @file="onFile" />
         <button type="button" class="link-button" data-testid="clear" @click="clear">
-          Daten löschen
+          {{ t('home.clear') }}
         </button>
       </div>
     </div>
     <p v-if="!persisted && !isSample" class="hint">
-      Die Datei ist zu groß, um sie im Browser zu speichern. Du musst sie beim nächsten Besuch
-      erneut laden.
+      {{ t('home.hint.tooBig') }}
     </p>
     <p v-if="isSample" class="hint">
-      Das sind Beispieldaten. Sie werden nicht gespeichert. Lade deine eigene Datei über „Andere
-      Datei laden“.
+      {{ t('home.hint.sample') }}
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <aside v-if="quote && !terms.length" class="quote" data-testid="random-quote">
-      <p class="quote-label">Zum Erinnern</p>
+      <p class="quote-label">{{ t('home.quote.label') }}</p>
       <blockquote>{{ quote.clipping.content }}</blockquote>
       <p class="quote-source">
         <RouterLink :to="{ name: 'book', params: { id: quote.book.id } }">
@@ -143,7 +137,7 @@ async function onFile(file: File) {
         <span v-if="quote.book.displayAuthor"> · {{ quote.book.displayAuthor }}</span>
       </p>
       <button type="button" class="link-button" data-testid="new-quote" @click="newQuote">
-        Anderes Zitat
+        {{ t('home.quote.another') }}
       </button>
     </aside>
 
@@ -152,32 +146,32 @@ async function onFile(file: File) {
         v-model="query"
         class="search"
         type="search"
-        placeholder="Markierungen und Bücher durchsuchen"
-        aria-label="Suchen"
+        :placeholder="t('home.search.placeholder')"
+        :aria-label="t('home.search.label')"
         data-testid="search"
       />
       <label class="sort">
-        <span>Sortieren</span>
+        <span>{{ t('home.sort') }}</span>
         <select v-model="prefs.sort" data-testid="sort">
-          <option v-for="(label, key) in SORT_LABELS" :key="key" :value="key as SortKey">
-            {{ label }}
+          <option v-for="key in SORT_KEYS" :key="key" :value="key">
+            {{ t(`sort.${key}`) }}
           </option>
         </select>
       </label>
     </div>
 
     <h2 v-if="terms.length" class="section-title">
-      Bücher <span class="count">({{ matchingBooks.length }})</span>
+      {{ t('home.books') }} <span class="count">({{ matchingBooks.length }})</span>
     </h2>
     <div class="view-controls">
-      <div class="segmented" role="group" aria-label="Ansicht der Bücher">
+      <div class="segmented" role="group" :aria-label="t('home.view.label')">
         <button
           type="button"
           data-testid="view-cards"
           :aria-pressed="prefs.bookView === 'cards'"
           @click="prefs.bookView = 'cards'"
         >
-          Karten
+          {{ t('home.view.cards') }}
         </button>
         <button
           type="button"
@@ -185,12 +179,16 @@ async function onFile(file: File) {
           :aria-pressed="prefs.bookView === 'list'"
           @click="prefs.bookView = 'list'"
         >
-          Liste
+          {{ t('home.view.list') }}
         </button>
       </div>
       <label class="check">
         <input v-model="prefs.groupByAuthor" type="checkbox" data-testid="group-author" />
-        Nach Autor gruppieren
+        {{ t('home.groupByAuthor') }}
+      </label>
+      <label class="check">
+        <input v-model="prefs.fetchCovers" type="checkbox" data-testid="fetch-covers" />
+        {{ t('covers.toggle') }}
       </label>
       <span v-if="prefs.groupByAuthor && !terms.length" class="fold-all">
         <button
@@ -199,7 +197,7 @@ async function onFile(file: File) {
           data-testid="expand-all"
           @click="setAllGroups(true)"
         >
-          Alle aufklappen
+          {{ t('home.expandAll') }}
         </button>
         <button
           type="button"
@@ -207,9 +205,32 @@ async function onFile(file: File) {
           data-testid="collapse-all"
           @click="setAllGroups(false)"
         >
-          Alle zuklappen
+          {{ t('home.collapseAll') }}
         </button>
       </span>
+    </div>
+
+    <div class="covers-note" data-testid="covers-note">
+      <p>
+        {{ t('covers.privacy') }}
+        <button
+          v-if="prefs.fetchCovers"
+          type="button"
+          class="link-button"
+          data-testid="clear-cover-cache"
+          @click="clearBookInfoCache"
+        >
+          {{ t('covers.clearCache') }}
+        </button>
+      </p>
+      <p
+        v-if="prefs.fetchCovers && coverProblem"
+        class="problem"
+        role="status"
+        data-testid="covers-problem"
+      >
+        {{ coverProblem === 'offline' ? t('covers.offline') : t('covers.error') }}
+      </p>
     </div>
 
     <div class="books" :class="prefs.bookView" data-testid="book-list">
@@ -223,13 +244,17 @@ async function onFile(file: File) {
           >
             <span class="chevron" aria-hidden="true">{{ isOpen(group.key) ? '▾' : '▸' }}</span>
             <span class="group-name">{{ group.label }}</span>
-            <span class="count">{{ pluralize(group.books.length, 'Buch', 'Bücher') }}</span>
+            <span class="count">{{ countBooks(group.books.length) }}</span>
           </button>
         </h3>
         <ul v-if="isOpen(group.key)" class="group-books">
           <li v-for="book in group.books" :key="book.id">
             <RouterLink :to="{ name: 'book', params: { id: book.id } }" class="book">
-              <BookCover v-if="prefs.bookView === 'cards'" :title="book.displayTitle" />
+              <BookCover
+                v-if="prefs.bookView === 'cards'"
+                :title="book.displayTitle"
+                :author="book.displayAuthor"
+              />
               <span class="info">
                 <span class="title">
                   <HighlightedText :text="book.displayTitle" :terms="terms" />
@@ -238,9 +263,9 @@ async function onFile(file: File) {
                   <HighlightedText :text="book.displayAuthor" :terms="terms" />
                 </span>
                 <span class="meta">
-                  {{ pluralize(book.clippings.length, 'Eintrag', 'Einträge') }}
+                  {{ countClippings(book.clippings.length) }}
                   <template v-if="book.lastAddedAt && prefs.bookView === 'cards'">
-                    · zuletzt {{ formatDate(book.lastAddedAt) }}
+                    {{ t('home.lastAdded', { date: formatDate(book.lastAddedAt) }) }}
                   </template>
                 </span>
                 <span v-if="prefs.bookView === 'cards'" class="bar" aria-hidden="true">
@@ -252,11 +277,11 @@ async function onFile(file: File) {
         </ul>
       </section>
     </div>
-    <p v-if="!matchingBooks.length" class="hint">Kein Buch gefunden.</p>
+    <p v-if="!matchingBooks.length" class="hint">{{ t('home.noBook') }}</p>
 
     <template v-if="terms.length">
       <h2 class="section-title" data-testid="hits-title">
-        Treffer in Markierungen <span class="count">({{ hits.length }})</span>
+        {{ t('home.hits') }} <span class="count">({{ hits.length }})</span>
       </h2>
       <ClippingCard
         v-for="hit in hits.slice(0, hitLimit)"
@@ -274,14 +299,29 @@ async function onFile(file: File) {
         data-testid="more-hits"
         @click="hitLimit += 30"
       >
-        Weitere {{ Math.min(30, hits.length - hitLimit) }} Treffer anzeigen
+        {{ t('home.moreHits', { n: Math.min(30, hits.length - hitLimit) }) }}
       </button>
-      <p v-if="!hits.length" class="hint">Keine passenden Markierungen.</p>
+      <p v-if="!hits.length" class="hint">{{ t('home.noHits') }}</p>
     </template>
   </section>
 </template>
 
 <style scoped>
+.covers-note {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.covers-note p {
+  margin: 0.25rem 0;
+}
+
+.covers-note .problem {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .intro {
   display: grid;
   gap: 1.5rem;

@@ -2,12 +2,7 @@ import type { Book } from './types'
 
 export type SortKey = 'title' | 'author' | 'count' | 'recent'
 
-export const SORT_LABELS: Record<SortKey, string> = {
-  title: 'Titel',
-  author: 'Autor',
-  count: 'Anzahl Einträge',
-  recent: 'Zuletzt hinzugefügt',
-}
+export const SORT_KEYS: readonly SortKey[] = ['title', 'author', 'count', 'recent']
 
 const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true })
 

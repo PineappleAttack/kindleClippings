@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import type { Book, Clipping } from '@/lib/types'
-import { TYPE_LABELS, formatDate, formatPosition } from '@/lib/format'
+import { t } from '@/i18n'
+import { formatDate, formatPosition, typeLabel } from '@/lib/format'
 import { clippingToText } from '@/lib/export'
 import CopyButton from './CopyButton.vue'
 import HighlightedText from './HighlightedText.vue'
@@ -27,14 +28,15 @@ defineProps<{
     <blockquote v-if="clipping.content" class="content">
       <HighlightedText :text="clipping.content" :terms="terms" />
     </blockquote>
-    <p v-else class="content empty">{{ TYPE_LABELS[clipping.type] }}</p>
+    <p v-else class="content empty">{{ typeLabel(clipping.type) }}</p>
     <div v-for="note in clipping.notes" :key="note.index" class="note">
-      <span class="note-label">Notiz</span><HighlightedText :text="note.content" :terms="terms" />
+      <span class="note-label">{{ t('type.note') }}</span><HighlightedText
+        :text="note.content"
+        :terms="terms"
+      />
     </div>
     <footer class="meta">
-      <span v-if="clipping.type !== 'highlight'" class="badge">{{
-        TYPE_LABELS[clipping.type]
-      }}</span>
+      <span v-if="clipping.type !== 'highlight'" class="badge">{{ typeLabel(clipping.type) }}</span>
       <span>{{ formatPosition(clipping) }}</span>
       <time v-if="clipping.addedAt" :datetime="clipping.addedAt.toISOString()">
         {{ formatDate(clipping.addedAt) }}

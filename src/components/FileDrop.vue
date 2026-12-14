@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import RichText from './RichText.vue'
+import { t } from '@/i18n'
 
 const props = defineProps<{ compact?: boolean }>()
 const emit = defineEmits<{ file: [file: File] }>()
@@ -29,14 +31,11 @@ function onDrop(e: DragEvent) {
     @drop.prevent="onDrop"
   >
     <input ref="input" type="file" accept=".txt,text/plain" @change="onChange" />
-    <template v-if="props.compact">Andere Datei laden</template>
+    <template v-if="props.compact">{{ t('drop.another') }}</template>
     <template v-else>
-      <strong>My Clippings.txt hier ablegen</strong>
-      <span>oder klicken, um die Datei auszuwählen</span>
-      <small
-        >Du findest sie auf dem Kindle im Ordner <code>documents</code>. Die Datei bleibt in deinem
-        Browser.</small
-      >
+      <strong>{{ t('drop.title') }}</strong>
+      <span>{{ t('drop.or') }}</span>
+      <small><RichText k="drop.hint" /></small>
     </template>
   </label>
 </template>
