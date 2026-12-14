@@ -51,7 +51,14 @@ export function useLibrary() {
       persisted.value = true
     } catch {
       // Datei zu groß für localStorage: Anzeige funktioniert trotzdem, nur ohne Speicherung.
+      // Die alte Datei entfernen, sonst erscheint sie beim nächsten Besuch wieder.
       persisted.value = false
+      try {
+        localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem(NAME_KEY)
+      } catch {
+        // ignorieren
+      }
     }
   }
 
