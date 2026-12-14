@@ -6,6 +6,7 @@ import ClippingCard from '@/components/ClippingCard.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
+import { groupClippings, resolveGrouping, type ClippingGrouping } from '@/lib/group'
 import { bookToMarkdown, markdownFileName } from '@/lib/export'
 import { TYPE_LABELS, pluralize } from '@/lib/format'
 import { queryTerms } from '@/lib/search'
@@ -34,6 +35,14 @@ const types = computed(() => (Object.keys(counts.value) as ClippingType[]).sort(
 const visible = computed(() =>
   (book.value?.clippings ?? []).filter((c) => filter.value === 'all' || c.type === filter.value),
 )
+
+const grouping = computed(() => resolveGrouping(prefs.grouping, book.value?.clippings ?? []))
+const groups = computed(() => groupClippings(visible.value, grouping.value))
+const GROUPINGS: { key: Exclude<ClippingGrouping, 'auto'>; label: string }[] = [
+  { key: 'month', label: 'Nach Monat' },
+  { key: 'position', label: 'Nach Position' },
+  { key: 'none', label: 'Keine' },
+]
 
 // Vorheriges und nächstes Buch in der Reihenfolge der Bücherliste.
 const neighbours = computed(() => {
@@ -115,7 +124,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </button>
     </div>
 
-    <ClippingCard v-for="c in visible" :key="c.index" :clipping="c" :book="book" :terms="terms" />
+    <div class="grouping" role="group" aria-label="Einträge gliedern">
+      <span class="grouping-label">Gliedern</span>
+      <button
+        v-for="g in GROUPINGS"
+        :key="g.key"
+        type="button"
+        :data-testid="`group-${g.key}`"
+        :aria-pressed="grouping === g.key"
+        @click="prefs.grouping = g.key"
+      >
+        {{ g.label }}
+      </button>
+    </div>
+
+    <section
+      v-for="group in groups"
+      :key="group.key"
+      class="clipping-group"
+      data-testid="clipping-group"
+    >
+      <h2 v-if="group.label" class="group-heading" data-testid="group-heading">
+        {{ group.label }}
+        <span class="group-count">{{ group.clippings.length }}</span>
+      </h2>
+      <ClippingCard
+        v-for="c in group.clippings"
+        :key="c.index"
+        :clipping="c"
+        :book="book"
+        :terms="terms"
+      />
+    </section>
 
     <nav class="pager" aria-label="Weitere Bücher">
       <RouterLink
@@ -177,7 +217,8 @@ h1 {
 }
 
 .actions,
-.filters {
+.filters,
+.grouping {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -185,7 +226,8 @@ h1 {
 }
 
 .action,
-.filters button {
+.filters button,
+.grouping button {
   min-height: 2rem;
   padding: 0.2rem 0.8rem;
   border: 1px solid var(--border);
@@ -201,7 +243,37 @@ h1 {
   border-color: var(--accent);
 }
 
-.filters button[aria-pressed='true'] {
+.grouping {
+  align-items: center;
+}
+
+.grouping-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.group-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 1.75rem 0 0;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 1rem;
+}
+
+.group-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: normal;
+}
+
+.filters button[aria-pressed='true'],
+.grouping button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--bg);
