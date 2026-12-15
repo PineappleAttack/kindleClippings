@@ -4,7 +4,8 @@ export type SortKey = 'title' | 'author' | 'count' | 'recent'
 
 export const SORT_KEYS: readonly SortKey[] = ['title', 'author', 'count', 'recent']
 
-const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true })
+/** Deutsche Sortierung, ohne Groß-/Kleinschreibung und mit Zahlen in natürlicher Reihenfolge. */
+export const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true })
 
 export function sortBooks(books: readonly Book[], key: SortKey): Book[] {
   const byTitle = (a: Book, b: Book) => collator.compare(a.displayTitle, b.displayTitle)
