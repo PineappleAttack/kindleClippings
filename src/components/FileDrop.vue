@@ -3,7 +3,11 @@ import { ref } from 'vue'
 import RichText from './RichText.vue'
 import { t } from '@/i18n'
 
-const props = defineProps<{ compact?: boolean }>()
+const props = defineProps<{
+  compact?: boolean
+  /** Beschriftung der kompakten Schaltfläche, sonst „Andere Datei laden“. */
+  label?: string
+}>()
 const emit = defineEmits<{ file: [file: File] }>()
 
 const dragging = ref(false)
@@ -31,7 +35,7 @@ function onDrop(e: DragEvent) {
     @drop.prevent="onDrop"
   >
     <input ref="input" type="file" accept=".txt,text/plain" @change="onChange" />
-    <template v-if="props.compact">{{ t('drop.another') }}</template>
+    <template v-if="props.compact">{{ props.label ?? t('drop.another') }}</template>
     <template v-else>
       <strong>{{ t('drop.title') }}</strong>
       <span>{{ t('drop.or') }}</span>

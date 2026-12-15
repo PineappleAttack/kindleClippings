@@ -6,6 +6,12 @@ Liest die `My Clippings.txt` eines Kindle ein und zeigt die Markierungen, Notize
 
 Gebaut mit Vue 3, Vite und TypeScript, veröffentlicht über GitHub Pages.
 
+## Speicherung und Zusammenführen
+
+Die geladene Datei wird in IndexedDB gespeichert (nicht mehr in `localStorage`, dessen Grenze von etwa 5 MB große Sammlungen nicht fasste). Eine früher in `localStorage` gespeicherte Datei wird beim ersten Laden automatisch übernommen und dort danach gelöscht. „Daten löschen“ entfernt beides.
+
+Ist schon eine Bibliothek geladen, gibt es zwei Wege für eine neue Datei: „Neue Einträge hinzufügen“ führt sie mit der Bibliothek zusammen (wörtlich gleiche Einträge zählen nur einmal, Einträge, die in der neuen Datei fehlen, bleiben erhalten), „Andere Datei laden“ ersetzt die Bibliothek. Erweiterte oder gekürzte Markierungen fasst wie bisher der Parser zusammen.
+
 ## Sprache
 
 Die Oberfläche gibt es auf Deutsch und Englisch. Beim ersten Besuch gilt die Browsersprache (Deutsch bei „de“, sonst Englisch), die Auswahl über den Sprachknopf oben rechts wird im Browser gespeichert. Die Texte stehen in `src/i18n/de.ts` und `src/i18n/en.ts`; ein Unit-Test stellt sicher, dass beide dieselben Schlüssel und Platzhalter haben. Die Playwright-Tests laufen mit deutscher Browsersprache.

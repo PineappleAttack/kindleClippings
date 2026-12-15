@@ -18,7 +18,7 @@ import type { ClippingType } from '@/lib/types'
 const props = defineProps<{ id: string }>()
 const route = useRoute()
 const router = useRouter()
-const { books, findBook } = useLibrary()
+const { books, findBook, restoring } = useLibrary()
 const { prefs } = usePreferences()
 
 const book = computed(() => findBook(props.id))
@@ -222,6 +222,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     </nav>
   </template>
 
+  <p v-else-if="restoring" class="missing" role="status">{{ t('home.restoring') }}</p>
   <p v-else class="missing">
     {{ t('book.missing') }} <RouterLink to="/">{{ t('book.loadFile') }}</RouterLink>
   </p>

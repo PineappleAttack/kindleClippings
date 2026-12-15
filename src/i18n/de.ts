@@ -87,6 +87,16 @@ export const de = {
   'drop.hint':
     'Du findest sie auf dem Kindle im Ordner <code>documents</code>. Die Datei bleibt in deinem Browser.',
   'drop.another': 'Andere Datei laden',
+  'drop.anotherTitle': 'Bibliothek durch eine andere Datei ersetzen',
+  'drop.merge': 'Neue Einträge hinzufügen',
+  'drop.mergeTitle':
+    'Eine neuere My Clippings.txt mit der Bibliothek zusammenführen. Schon vorhandene Einträge werden übersprungen.',
+  'home.restoring': 'Gespeicherte Bibliothek wird geladen …',
+  'home.merge.added': [
+    '{n} neuer Eintrag hinzugefügt.',
+    '{n} neue Einträge hinzugefügt.',
+  ] as Message,
+  'home.merge.none': 'Keine neuen Einträge: Alles aus dieser Datei ist schon in der Bibliothek.',
 
   'book.back': '← Alle Bücher',
   'book.copyMarkdown': 'Als Markdown kopieren',

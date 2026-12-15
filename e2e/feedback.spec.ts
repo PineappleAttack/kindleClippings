@@ -67,11 +67,14 @@ test.describe('Import: Fehler und Ladezustand', () => {
     await page.goto('/')
     await uploadFile(page, DE_FILE)
     await expect(page.getByTestId('summary')).toContainText('3 Bücher')
-    await page.locator('input[type=file]').setInputFiles({
-      name: 'x.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('nichts Brauchbares'),
-    })
+    await page
+      .getByTestId('replace-file')
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'x.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('nichts Brauchbares'),
+      })
     await expect(page.getByRole('alert')).toContainText('keine Kindle-Einträge')
     await expect(page.getByTestId('summary')).toContainText('3 Bücher')
   })

@@ -10,7 +10,7 @@ import RichText from '@/components/RichText.vue'
 import { clearBookInfoCache, coverProblem } from '@/composables/useBookInfo'
 import { t } from '@/i18n'
 import type { MessageKey } from '@/i18n/de'
-import { useLibrary } from '@/composables/useLibrary'
+import { useLibrary, type ImportMode } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
 import { countBooks, countClippings } from '@/lib/format'
 import { ImportError, type ImportErrorCode } from '@/lib/importFile'
@@ -19,8 +19,19 @@ import { pickRandomQuote, type RandomQuote } from '@/lib/quote'
 import { bookMatches, queryTerms, searchClippings } from '@/lib/search'
 import { SORT_KEYS, sortBooks } from '@/lib/sort'
 
-const { books, result, fileName, persisted, isSample, importing, importFile, loadSample, clear } =
-  useLibrary()
+const {
+  books,
+  result,
+  fileName,
+  persisted,
+  isSample,
+  importing,
+  restoring,
+  lastImport,
+  importFile,
+  loadSample,
+  clear,
+} = useLibrary()
 const { prefs } = usePreferences()
 
 /** Anzahl der Suchtreffer, die auf einmal angezeigt werden. */
@@ -107,11 +118,17 @@ const IMPORT_ERROR_MESSAGES: Record<ImportErrorCode, MessageKey> = {
 }
 
 const errorTip = ref(false)
-async function onFile(file: File) {
+
+const importMessage = computed(() => {
+  const summary = lastImport.value
+  if (summary?.mode !== 'merge') return ''
+  return summary.added ? t('home.merge.added', { n: summary.added }) : t('home.merge.none')
+})
+async function onFile(file: File, mode: ImportMode = 'replace') {
   error.value = null
   errorTip.value = false
   try {
-    await importFile(file)
+    await importFile(file, mode)
   } catch (e) {
     const code = e instanceof ImportError ? e.code : 'read'
     error.value = t(IMPORT_ERROR_MESSAGES[code])
@@ -121,7 +138,11 @@ async function onFile(file: File) {
 </script>
 
 <template>
-  <section v-if="!books.length" class="intro">
+  <p v-if="restoring && !books.length" class="hint" role="status" data-testid="restoring">
+    {{ t('home.restoring') }}
+  </p>
+
+  <section v-else-if="!books.length" class="intro">
     <p class="lead"><RichText k="home.lead" /></p>
 
     <ol class="steps">
@@ -164,7 +185,20 @@ async function onFile(file: File) {
         }}</span>
       </p>
       <div class="actions">
-        <FileDrop compact @file="onFile" />
+        <FileDrop
+          v-if="!isSample"
+          compact
+          :label="t('drop.merge')"
+          :title="t('drop.mergeTitle')"
+          data-testid="merge-file"
+          @file="onFile($event, 'merge')"
+        />
+        <FileDrop
+          compact
+          :title="t('drop.anotherTitle')"
+          data-testid="replace-file"
+          @file="onFile($event, 'replace')"
+        />
         <button type="button" class="link-button" data-testid="clear" @click="clear">
           {{ t('home.clear') }}
         </button>
@@ -175,6 +209,9 @@ async function onFile(file: File) {
     </p>
     <p v-if="isSample" class="hint">
       {{ t('home.hint.sample') }}
+    </p>
+    <p v-if="importMessage && !error" class="hint" role="status" data-testid="merge-result">
+      {{ importMessage }}
     </p>
     <ImportErrorMessage v-if="error" :message="error" :show-tip="errorTip" />
     <ImportProgress v-if="importing" :progress="importing" />
@@ -397,6 +434,7 @@ async function onFile(file: File) {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
 }
