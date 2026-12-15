@@ -1,6 +1,9 @@
 import { intlLocale, t } from '@/i18n'
-import { lastName, type SortKey } from './sort'
+import { collator, lastName, type SortKey } from './sort'
 import type { Book, Clipping } from './types'
+
+/** Schlüssel der Gruppe für Bücher ohne Autor. */
+export const NO_AUTHOR_KEY = '__none__'
 
 export type ClippingGrouping = 'auto' | 'month' | 'position' | 'none'
 export type ResolvedGrouping = Exclude<ClippingGrouping, 'auto'>
@@ -18,7 +21,6 @@ export interface ClippingGroup {
   clippings: Clipping[]
 }
 
-const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true })
 const formatMonth = (date: Date) =>
   new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(date)
 
@@ -33,7 +35,7 @@ export function groupBooksByAuthor(sorted: readonly Book[], sort: SortKey): Book
     const key = book.displayAuthor ?? ''
     let group = map.get(key)
     if (!group) {
-      group = { key: key || '__none__', label: key || t('group.noAuthor'), books: [] }
+      group = { key: key || NO_AUTHOR_KEY, label: key || t('group.noAuthor'), books: [] }
       map.set(key, group)
     }
     group.books.push(book)
@@ -41,14 +43,15 @@ export function groupBooksByAuthor(sorted: readonly Book[], sort: SortKey): Book
   const groups = [...map.values()]
   if (sort === 'title' || sort === 'author') {
     groups.sort((a, b) => {
-      if (a.key === '__none__' || b.key === '__none__') return a.key === '__none__' ? 1 : -1
+      if (a.key === NO_AUTHOR_KEY || b.key === NO_AUTHOR_KEY)
+        return a.key === NO_AUTHOR_KEY ? 1 : -1
       return (
         collator.compare(lastName(a.books[0]!), lastName(b.books[0]!)) ||
         collator.compare(a.label, b.label)
       )
     })
   } else {
-    groups.sort((a, b) => (a.key === '__none__' ? 1 : 0) - (b.key === '__none__' ? 1 : 0))
+    groups.sort((a, b) => (a.key === NO_AUTHOR_KEY ? 1 : 0) - (b.key === NO_AUTHOR_KEY ? 1 : 0))
   }
   return groups
 }

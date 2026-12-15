@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { RouterLink } from 'vue-router'
-import BookCover from '@/components/BookCover.vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import BookList from '@/components/BookList.vue'
 import ClippingCard from '@/components/ClippingCard.vue'
 import FileDrop from '@/components/FileDrop.vue'
-import HighlightedText from '@/components/HighlightedText.vue'
+import ImportErrorMessage from '@/components/ImportErrorMessage.vue'
 import ImportProgress from '@/components/ImportProgress.vue'
+import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import { clearBookInfoCache, coverProblem } from '@/composables/useBookInfo'
 import { t } from '@/i18n'
+import type { MessageKey } from '@/i18n/de'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
-import { countBooks, countClippings, formatDate } from '@/lib/format'
-import { ImportError } from '@/lib/importFile'
+import { countBooks, countClippings } from '@/lib/format'
+import { ImportError, type ImportErrorCode } from '@/lib/importFile'
 import { groupBooksByAuthor } from '@/lib/group'
 import { pickRandomQuote, type RandomQuote } from '@/lib/quote'
 import { bookMatches, queryTerms, searchClippings } from '@/lib/search'
@@ -22,9 +23,13 @@ const { books, result, fileName, persisted, isSample, importing, importFile, loa
   useLibrary()
 const { prefs } = usePreferences()
 
+/** Anzahl der Suchtreffer, die auf einmal angezeigt werden. */
+const HITS_PAGE_SIZE = 30
+
 const query = ref('')
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
 const error = ref<string | null>(null)
-const hitLimit = ref(30)
+const hitLimit = ref(HITS_PAGE_SIZE)
 
 const terms = computed(() => queryTerms(query.value))
 const totalClippings = computed(() => books.value.reduce((n, b) => n + b.clippings.length, 0))
@@ -52,7 +57,7 @@ function setAllGroups(open: boolean) {
   collapsed.value = open ? new Set() : new Set(groups.value.map((g) => g.key))
 }
 
-watch(query, () => (hitLimit.value = 30))
+watch(query, () => (hitLimit.value = HITS_PAGE_SIZE))
 
 const quote = shallowRef<RandomQuote | undefined>()
 function newQuote() {
@@ -90,7 +95,14 @@ const hasNoResults = computed(
 
 function resetSearch() {
   query.value = ''
-  document.querySelector<HTMLInputElement>('[data-testid=search]')?.focus()
+  searchInput.value?.focus()
+}
+
+const IMPORT_ERROR_MESSAGES: Record<ImportErrorCode, MessageKey> = {
+  emptyFile: 'home.error.emptyFile',
+  notText: 'home.error.notText',
+  notClippings: 'home.error.empty',
+  read: 'home.error.read',
 }
 
 const errorTip = ref(false)
@@ -101,14 +113,7 @@ async function onFile(file: File) {
     await importFile(file)
   } catch (e) {
     const code = e instanceof ImportError ? e.code : 'read'
-    error.value = t(
-      {
-        emptyFile: 'home.error.emptyFile',
-        notText: 'home.error.notText',
-        notClippings: 'home.error.empty',
-        read: 'home.error.read',
-      }[code] as 'home.error.empty',
-    )
+    error.value = t(IMPORT_ERROR_MESSAGES[code])
     errorTip.value = code !== 'read'
   }
 }
@@ -126,10 +131,7 @@ async function onFile(file: File) {
 
     <ImportProgress v-if="importing" :progress="importing" />
     <FileDrop v-else @file="onFile" />
-    <div v-if="error" class="error" role="alert" data-testid="import-error">
-      <p>{{ error }}</p>
-      <p v-if="errorTip" class="tip">{{ t('home.error.tip') }}</p>
-    </div>
+    <ImportErrorMessage v-if="error" :message="error" :show-tip="errorTip" />
 
     <p class="sample">
       {{ t('home.noFileYet') }}
@@ -173,28 +175,14 @@ async function onFile(file: File) {
     <p v-if="isSample" class="hint">
       {{ t('home.hint.sample') }}
     </p>
-    <div v-if="error" class="error" role="alert" data-testid="import-error">
-      <p>{{ error }}</p>
-      <p v-if="errorTip" class="tip">{{ t('home.error.tip') }}</p>
-    </div>
+    <ImportErrorMessage v-if="error" :message="error" :show-tip="errorTip" />
     <ImportProgress v-if="importing" :progress="importing" />
 
-    <aside v-if="quote && !terms.length" class="quote" data-testid="random-quote">
-      <p class="quote-label">{{ t('home.quote.label') }}</p>
-      <blockquote>{{ quote.clipping.content }}</blockquote>
-      <p class="quote-source">
-        <RouterLink :to="{ name: 'book', params: { id: quote.book.id } }">
-          {{ quote.book.displayTitle }}
-        </RouterLink>
-        <span v-if="quote.book.displayAuthor"> · {{ quote.book.displayAuthor }}</span>
-      </p>
-      <button type="button" class="link-button" data-testid="new-quote" @click="newQuote">
-        {{ t('home.quote.another') }}
-      </button>
-    </aside>
+    <QuoteCard v-if="quote && !terms.length" :quote="quote" @another="newQuote" />
 
     <div class="controls">
       <input
+        ref="searchInput"
         v-model="query"
         class="search"
         type="search"
@@ -296,50 +284,16 @@ async function onFile(file: File) {
       </p>
     </div>
 
-    <div v-if="!importing" class="books" :class="prefs.bookView" data-testid="book-list">
-      <section v-for="group in groups" :key="group.key" class="group" data-testid="author-group">
-        <h3 v-if="prefs.groupByAuthor" class="group-title">
-          <button
-            type="button"
-            :aria-expanded="isOpen(group.key)"
-            data-testid="group-toggle"
-            @click="toggleGroup(group.key)"
-          >
-            <span class="chevron" aria-hidden="true">{{ isOpen(group.key) ? '▾' : '▸' }}</span>
-            <span class="group-name">{{ group.label }}</span>
-            <span class="count">{{ countBooks(group.books.length) }}</span>
-          </button>
-        </h3>
-        <ul v-if="isOpen(group.key)" class="group-books">
-          <li v-for="book in group.books" :key="book.id">
-            <RouterLink :to="{ name: 'book', params: { id: book.id } }" class="book">
-              <BookCover
-                v-if="prefs.bookView === 'cards'"
-                :title="book.displayTitle"
-                :author="book.displayAuthor"
-              />
-              <span class="info">
-                <span class="title">
-                  <HighlightedText :text="book.displayTitle" :terms="terms" />
-                </span>
-                <span v-if="book.displayAuthor && !prefs.groupByAuthor" class="author">
-                  <HighlightedText :text="book.displayAuthor" :terms="terms" />
-                </span>
-                <span class="meta">
-                  {{ countClippings(book.clippings.length) }}
-                  <template v-if="book.lastAddedAt && prefs.bookView === 'cards'">
-                    {{ t('home.lastAdded', { date: formatDate(book.lastAddedAt) }) }}
-                  </template>
-                </span>
-                <span v-if="prefs.bookView === 'cards'" class="bar" aria-hidden="true">
-                  <span :style="{ width: `${(book.clippings.length / maxCount) * 100}%` }" />
-                </span>
-              </span>
-            </RouterLink>
-          </li>
-        </ul>
-      </section>
-    </div>
+    <BookList
+      v-if="!importing"
+      :groups="groups"
+      :view="prefs.bookView"
+      :grouped="prefs.groupByAuthor"
+      :terms="terms"
+      :max-count="maxCount"
+      :is-open="isOpen"
+      @toggle="toggleGroup"
+    />
     <p v-if="!matchingBooks.length && !hasNoResults" class="hint">{{ t('home.noBook') }}</p>
 
     <template v-if="terms.length">
@@ -360,9 +314,9 @@ async function onFile(file: File) {
         type="button"
         class="more"
         data-testid="more-hits"
-        @click="hitLimit += 30"
+        @click="hitLimit += HITS_PAGE_SIZE"
       >
-        {{ t('home.moreHits', { n: Math.min(30, hits.length - hitLimit) }) }}
+        {{ t('home.moreHits', { n: Math.min(HITS_PAGE_SIZE, hits.length - hitLimit) }) }}
       </button>
       <p v-if="!hits.length && !hasNoResults" class="hint">{{ t('home.noHits') }}</p>
     </template>
@@ -444,47 +398,6 @@ async function onFile(file: File) {
   display: flex;
   align-items: center;
   gap: 1rem;
-}
-
-.link-button {
-  background: none;
-  border: none;
-  padding: 0.4rem 0;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-  text-decoration: underline;
-}
-
-.quote {
-  margin: 1.25rem 0 0;
-  padding: 1.1rem 1.25rem;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-.quote-label {
-  margin: 0 0 0.4rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.quote blockquote {
-  margin: 0;
-  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
-  font-size: 1.25rem;
-  line-height: 1.55;
-  white-space: pre-line;
-}
-
-.quote-source {
-  margin: 0.6rem 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 
 .controls {
@@ -578,140 +491,9 @@ async function onFile(file: File) {
   margin-left: auto;
 }
 
-.group-title {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.group-title button {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  width: 100%;
-  min-height: 2.5rem;
-  padding: 0.5rem 0.25rem;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.group-title button:hover {
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
-}
-
-.chevron {
-  width: 1rem;
-  color: var(--accent);
-}
-
-.group-name {
-  font-weight: 600;
-}
-
-.group-title .count {
-  margin-left: auto;
-  font-size: 0.85rem;
-}
-
-.group-books {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.books.cards .group-books {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: 0.75rem;
-  padding: 0.75rem 0;
-}
-
-.books.cards .book {
-  height: 100%;
-  box-sizing: border-box;
-  padding: 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-.books.list .book {
-  gap: 0.75rem;
-  padding: 0.35rem 0.5rem;
-}
-
-.books.list .info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.75rem;
-}
-
-.books.list .title {
-  flex: 1 1 14rem;
-  font-size: 1rem;
-}
-
-.books.list .meta {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.book {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.8rem 0.5rem;
-  border-bottom: 1px solid var(--border);
-  color: inherit;
-  text-decoration: none;
-}
-
-.books.cards .book {
-  border-bottom: 1px solid var(--border);
-}
-
-.book:hover {
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
-}
-
-.info {
-  display: grid;
-  gap: 0.1rem;
-  min-width: 0;
-  flex: 1;
-}
-
-.title {
-  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
-  font-size: 1.1rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.author,
-.meta,
 .hint {
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.bar {
-  display: block;
-  height: 3px;
-  margin-top: 0.3rem;
-  border-radius: 2px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.bar > span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
 }
 
 .more {
@@ -722,19 +504,6 @@ async function onFile(file: File) {
   background: transparent;
   color: inherit;
   cursor: pointer;
-}
-
-.error {
-  color: #c0392b;
-}
-
-.error p {
-  margin: 0.25rem 0;
-}
-
-.error .tip {
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 
 .no-results {
