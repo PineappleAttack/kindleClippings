@@ -8,7 +8,7 @@ import { peekBookInfo, requestBookInfo, retryTick } from '@/composables/useBookI
 import { locale, t } from '@/i18n'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
-import { groupClippings, resolveGrouping, type ClippingGrouping } from '@/lib/group'
+import { groupClippings, resolveGrouping, RESOLVED_GROUPINGS } from '@/lib/group'
 import { bookToMarkdown, markdownFileName } from '@/lib/export'
 import { countClippings, typeLabel } from '@/lib/format'
 import { queryTerms } from '@/lib/search'
@@ -40,7 +40,6 @@ const visible = computed(() =>
 
 const grouping = computed(() => resolveGrouping(prefs.grouping, book.value?.clippings ?? []))
 const groups = computed(() => groupClippings(visible.value, grouping.value))
-const GROUPINGS: Exclude<ClippingGrouping, 'auto'>[] = ['month', 'position', 'none']
 
 // Zusatzinfos von Open Library, nur wenn die Option aktiv ist (die Cover-Komponente stößt die Suche an).
 watch(
@@ -169,7 +168,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <div class="grouping no-print" role="group" :aria-label="t('book.group.label')">
       <span class="grouping-label">{{ t('book.group.title') }}</span>
       <button
-        v-for="g in GROUPINGS"
+        v-for="g in RESOLVED_GROUPINGS"
         :key="g"
         type="button"
         :data-testid="`group-${g}`"

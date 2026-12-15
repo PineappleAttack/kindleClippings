@@ -31,6 +31,7 @@ export const de = {
   'home.error.empty': 'In dieser Datei wurden keine Kindle-Einträge gefunden.',
   'home.error.read': 'Die Datei konnte nicht gelesen werden.',
   'home.error.emptyFile': 'Die Datei ist leer.',
+  'home.error.tooLarge': 'Die Datei ist zu groß (mehr als 50 MB).',
   'home.error.notText': 'Das ist keine Textdatei.',
   'home.error.tip':
     'Tipp: Gesucht ist die Datei „My Clippings.txt“ im Ordner „documents“ deines Kindle. Sie entsteht erst, wenn du auf dem Gerät etwas markiert hast.',

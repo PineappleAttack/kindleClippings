@@ -32,6 +32,7 @@ export const en: Record<MessageKey, Message> = {
   'home.error.empty': 'No Kindle entries were found in this file.',
   'home.error.read': 'The file could not be read.',
   'home.error.emptyFile': 'The file is empty.',
+  'home.error.tooLarge': 'The file is too large (more than 50 MB).',
   'home.error.notText': 'This is not a text file.',
   'home.error.tip':
     'Tip: You are looking for the file “My Clippings.txt” in the “documents” folder of your Kindle. It only exists once you have highlighted something on the device.',

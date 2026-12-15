@@ -1,10 +1,11 @@
 import { reactive, watch } from 'vue'
-import type { ClippingGrouping } from '@/lib/group'
-import type { SortKey } from '@/lib/sort'
+import { CLIPPING_GROUPINGS, type ClippingGrouping } from '@/lib/group'
+import { SORT_KEYS, type SortKey } from '@/lib/sort'
 
 export type BookView = 'cards' | 'list'
 
-export type ThemeMode = 'system' | 'light' | 'dark'
+export const THEME_MODES = ['system', 'light', 'dark'] as const
+export type ThemeMode = (typeof THEME_MODES)[number]
 export const FONT_SIZES = [100, 115, 130] as const
 
 interface Preferences {
@@ -36,19 +37,15 @@ function read(): Preferences {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Preferences>
     return {
-      theme: ['system', 'light', 'dark'].includes(raw.theme as string)
-        ? raw.theme!
-        : defaults.theme,
+      theme: THEME_MODES.includes(raw.theme as ThemeMode) ? raw.theme! : defaults.theme,
       fontStep:
         Number.isInteger(raw.fontStep) && raw.fontStep! >= 0 && raw.fontStep! < FONT_SIZES.length
           ? raw.fontStep!
           : defaults.fontStep,
-      sort: ['title', 'author', 'count', 'recent'].includes(raw.sort as string)
-        ? raw.sort!
-        : defaults.sort,
+      sort: SORT_KEYS.includes(raw.sort as SortKey) ? raw.sort! : defaults.sort,
       bookView: raw.bookView === 'list' ? 'list' : defaults.bookView,
       groupByAuthor: raw.groupByAuthor === true,
-      grouping: ['auto', 'month', 'position', 'none'].includes(raw.grouping as string)
+      grouping: CLIPPING_GROUPINGS.includes(raw.grouping as ClippingGrouping)
         ? raw.grouping!
         : defaults.grouping,
       fetchCovers: raw.fetchCovers === true,
@@ -88,11 +85,10 @@ export function initPreferences() {
 }
 
 export function usePreferences() {
-  const themes: ThemeMode[] = ['system', 'light', 'dark']
   return {
     prefs,
     cycleTheme() {
-      prefs.theme = themes[(themes.indexOf(prefs.theme) + 1) % themes.length]!
+      prefs.theme = THEME_MODES[(THEME_MODES.indexOf(prefs.theme) + 1) % THEME_MODES.length]!
     },
     changeFont(delta: 1 | -1) {
       prefs.fontStep = Math.min(FONT_SIZES.length - 1, Math.max(0, prefs.fontStep + delta))

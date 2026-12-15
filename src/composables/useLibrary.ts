@@ -13,7 +13,8 @@ const persisted = shallowRef(false)
 const isSample = shallowRef(false)
 /** Gesetzt, solange eine Datei gelesen und ausgewertet wird. */
 const importing = shallowRef<ImportProgress | null>(null)
-let restored = false
+/** Ob der gespeicherte Stand schon geladen wurde (zurücksetzbar, damit Tests neu starten können). */
+const restored = shallowRef(false)
 
 function load(text: string, name: string | null) {
   result.value = parseClippings(text)
@@ -22,8 +23,8 @@ function load(text: string, name: string | null) {
 }
 
 function restore() {
-  if (restored) return
-  restored = true
+  if (restored.value) return
+  restored.value = true
   const text = safeGet(STORAGE_KEY)
   if (!text) return
   load(text, safeGet(NAME_KEY))
@@ -40,6 +41,16 @@ function persist(text: string, name: string): boolean {
 
 function forget() {
   safeRemove(STORAGE_KEY, NAME_KEY)
+}
+
+/** Setzt den gemeinsamen Zustand zurück, sodass der nächste Aufruf den Speicher neu liest. */
+export function resetLibraryState() {
+  result.value = null
+  fileName.value = null
+  persisted.value = false
+  isSample.value = false
+  importing.value = null
+  restored.value = false
 }
 
 /** Gemeinsamer Zustand der geladenen Clippings-Datei, im Browser gespeichert. */

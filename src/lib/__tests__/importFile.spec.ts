@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   ImportError,
+  MAX_FILE_BYTES,
   importClippingsFile,
   looksBinary,
   readFileText,
@@ -21,6 +22,12 @@ async function codeOf(f: File) {
 }
 
 describe('importClippingsFile', () => {
+  it('lehnt zu große Dateien ab, ohne sie zu lesen', async () => {
+    const big = new File([VALID], 'big.txt')
+    Object.defineProperty(big, 'size', { value: MAX_FILE_BYTES + 1 })
+    expect(await codeOf(big)).toBe('tooLarge')
+  })
+
   it('liest eine gültige Datei und meldet den Fortschritt', async () => {
     const onProgress = vi.fn<(p: ImportProgress) => void>()
     const { result } = await importClippingsFile(file(VALID), onProgress)

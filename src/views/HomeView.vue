@@ -100,6 +100,7 @@ function resetSearch() {
 
 const IMPORT_ERROR_MESSAGES: Record<ImportErrorCode, MessageKey> = {
   emptyFile: 'home.error.emptyFile',
+  tooLarge: 'home.error.tooLarge',
   notText: 'home.error.notText',
   notClippings: 'home.error.empty',
   read: 'home.error.read',

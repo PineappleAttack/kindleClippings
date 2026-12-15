@@ -5,8 +5,13 @@ import type { Book, Clipping } from './types'
 /** Schlüssel der Gruppe für Bücher ohne Autor. */
 export const NO_AUTHOR_KEY = '__none__'
 
-export type ClippingGrouping = 'auto' | 'month' | 'position' | 'none'
-export type ResolvedGrouping = Exclude<ClippingGrouping, 'auto'>
+/** Konkrete Gliederungen der Buchansicht. */
+export const RESOLVED_GROUPINGS = ['month', 'position', 'none'] as const
+export type ResolvedGrouping = (typeof RESOLVED_GROUPINGS)[number]
+
+/** Wählbare Gliederungen; 'auto' wählt je nach Buch eine der konkreten. */
+export const CLIPPING_GROUPINGS = ['auto', ...RESOLVED_GROUPINGS] as const
+export type ClippingGrouping = (typeof CLIPPING_GROUPINGS)[number]
 
 export interface BookGroup {
   key: string
