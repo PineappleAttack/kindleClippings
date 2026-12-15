@@ -1,4 +1,5 @@
-import { parseClippings, type ParseResult } from './parseClippings'
+import type { ParseResult } from './parseClippings'
+import { parseInWorker } from './parseInWorker'
 
 /** Warum eine Datei nicht als Clippings-Datei geladen werden konnte. */
 export type ImportErrorCode = 'emptyFile' | 'notText' | 'notClippings' | 'read'
@@ -68,7 +69,7 @@ export async function importClippingsFile(
 
   onProgress?.({ phase: 'parsing', fraction: 1 })
   await nextFrame()
-  const result = parseClippings(text)
+  const result = await parseInWorker(text)
   if (!result.books.length) throw new ImportError('notClippings')
   return { text, result }
 }
