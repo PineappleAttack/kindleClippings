@@ -88,6 +88,13 @@ export const en: Record<MessageKey, Message> = {
   'drop.hint':
     'You can find it on the Kindle in the <code>documents</code> folder. The file stays in your browser.',
   'drop.another': 'Load another file',
+  'drop.anotherTitle': 'Replace the library with another file',
+  'drop.merge': 'Add new entries',
+  'drop.mergeTitle':
+    'Merge a newer My Clippings.txt into the library. Entries that are already there are skipped.',
+  'home.restoring': 'Loading saved library …',
+  'home.merge.added': ['{n} new entry added.', '{n} new entries added.'],
+  'home.merge.none': 'No new entries: everything in this file is already in the library.',
 
   'book.back': '← All books',
   'book.copyMarkdown': 'Copy as Markdown',
