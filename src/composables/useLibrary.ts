@@ -2,6 +2,7 @@ import { computed, shallowRef } from 'vue'
 import { importClippingsFile, type ImportProgress } from '@/lib/importFile'
 import { parseClippings, type ParseResult } from '@/lib/parseClippings'
 import { SAMPLE_CLIPPINGS } from '@/lib/sampleData'
+import { safeGet, safeRemove, safeSet } from '@/lib/safeStorage'
 
 const STORAGE_KEY = 'kindle-clippings:raw'
 const NAME_KEY = 'kindle-clippings:name'
@@ -23,15 +24,22 @@ function load(text: string, name: string | null) {
 function restore() {
   if (restored) return
   restored = true
-  try {
-    const text = localStorage.getItem(STORAGE_KEY)
-    if (text) {
-      load(text, localStorage.getItem(NAME_KEY))
-      persisted.value = true
-    }
-  } catch {
-    // Kein Zugriff auf localStorage (z. B. privater Modus): einfach ohne Speicherung weiter.
-  }
+  const text = safeGet(STORAGE_KEY)
+  if (!text) return
+  load(text, safeGet(NAME_KEY))
+  persisted.value = true
+}
+
+/** Speichert die Datei im Browser. Gibt false zurück, wenn sie nicht gespeichert werden konnte. */
+function persist(text: string, name: string): boolean {
+  if (safeSet(STORAGE_KEY, text) && safeSet(NAME_KEY, name)) return true
+  // Die alte Datei entfernen, sonst erscheint sie beim nächsten Besuch wieder.
+  forget()
+  return false
+}
+
+function forget() {
+  safeRemove(STORAGE_KEY, NAME_KEY)
 }
 
 /** Gemeinsamer Zustand der geladenen Clippings-Datei, im Browser gespeichert. */
@@ -58,21 +66,8 @@ export function useLibrary() {
     } finally {
       importing.value = null
     }
-    try {
-      localStorage.setItem(STORAGE_KEY, text)
-      localStorage.setItem(NAME_KEY, file.name)
-      persisted.value = true
-    } catch {
-      // Datei zu groß für localStorage: Anzeige funktioniert trotzdem, nur ohne Speicherung.
-      // Die alte Datei entfernen, sonst erscheint sie beim nächsten Besuch wieder.
-      persisted.value = false
-      try {
-        localStorage.removeItem(STORAGE_KEY)
-        localStorage.removeItem(NAME_KEY)
-      } catch {
-        // ignorieren
-      }
-    }
+    // Zu große Dateien werden trotzdem angezeigt, nur ohne Speicherung.
+    persisted.value = persist(text, file.name)
   }
 
   function clear() {
@@ -80,12 +75,7 @@ export function useLibrary() {
     fileName.value = null
     persisted.value = false
     isSample.value = false
-    try {
-      localStorage.removeItem(STORAGE_KEY)
-      localStorage.removeItem(NAME_KEY)
-    } catch {
-      // ignorieren
-    }
+    forget()
   }
 
   const books = computed(() => result.value?.books ?? [])

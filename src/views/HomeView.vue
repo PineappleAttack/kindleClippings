@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import BookList from '@/components/BookList.vue'
 import ClippingCard from '@/components/ClippingCard.vue'
 import FileDrop from '@/components/FileDrop.vue'
@@ -9,10 +9,11 @@ import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import { clearBookInfoCache, coverProblem } from '@/composables/useBookInfo'
 import { t } from '@/i18n'
+import type { MessageKey } from '@/i18n/de'
 import { useLibrary } from '@/composables/useLibrary'
 import { usePreferences } from '@/composables/usePreferences'
 import { countBooks, countClippings } from '@/lib/format'
-import { ImportError } from '@/lib/importFile'
+import { ImportError, type ImportErrorCode } from '@/lib/importFile'
 import { groupBooksByAuthor } from '@/lib/group'
 import { pickRandomQuote, type RandomQuote } from '@/lib/quote'
 import { bookMatches, queryTerms, searchClippings } from '@/lib/search'
@@ -26,6 +27,7 @@ const { prefs } = usePreferences()
 const HITS_PAGE_SIZE = 30
 
 const query = ref('')
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
 const error = ref<string | null>(null)
 const hitLimit = ref(HITS_PAGE_SIZE)
 
@@ -93,7 +95,14 @@ const hasNoResults = computed(
 
 function resetSearch() {
   query.value = ''
-  document.querySelector<HTMLInputElement>('[data-testid=search]')?.focus()
+  searchInput.value?.focus()
+}
+
+const IMPORT_ERROR_MESSAGES: Record<ImportErrorCode, MessageKey> = {
+  emptyFile: 'home.error.emptyFile',
+  notText: 'home.error.notText',
+  notClippings: 'home.error.empty',
+  read: 'home.error.read',
 }
 
 const errorTip = ref(false)
@@ -104,14 +113,7 @@ async function onFile(file: File) {
     await importFile(file)
   } catch (e) {
     const code = e instanceof ImportError ? e.code : 'read'
-    error.value = t(
-      {
-        emptyFile: 'home.error.emptyFile',
-        notText: 'home.error.notText',
-        notClippings: 'home.error.empty',
-        read: 'home.error.read',
-      }[code] as 'home.error.empty',
-    )
+    error.value = t(IMPORT_ERROR_MESSAGES[code])
     errorTip.value = code !== 'read'
   }
 }
@@ -180,6 +182,7 @@ async function onFile(file: File) {
 
     <div class="controls">
       <input
+        ref="searchInput"
         v-model="query"
         class="search"
         type="search"
