@@ -1,5 +1,24 @@
 # Kindle Clippings
 
+Deine Kindle-Markierungen übersichtlich nach Buch sortiert: Die `My Clippings.txt` einfach in den Browser ziehen, durchsuchen und als Markdown exportieren. Alles läuft lokal im Browser, nichts wird hochgeladen.
+
+**[➜ Direkt ausprobieren](https://pineappleattack.github.io/kindleClippings/)** (mit Beispieldaten, ohne eigene Datei)
+
+![Bibliothek mit Beispieldaten: Zufallszitat, Suche und Bücher als Karten](docs/screenshots/bibliothek.png)
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/buch.png" alt="Buchansicht mit Markierungen, Notiz und Gliederung nach Monat"></td>
+    <td width="33%"><img src="docs/screenshots/suche.png" alt="Volltextsuche mit hervorgehobenen Treffern"></td>
+    <td width="33%"><img src="docs/screenshots/dunkel.png" alt="Bibliothek im dunklen Design"></td>
+  </tr>
+  <tr>
+    <td align="center">Buchansicht mit Export</td>
+    <td align="center">Volltextsuche</td>
+    <td align="center">Dunkles Design</td>
+  </tr>
+</table>
+
 Funktionen: Volltextsuche über alle Markierungen, Sortierung der Bücher, zufälliges Zitat, Kopieren und Markdown-Export, Hell/Dunkel und Schriftgröße, Beispieldaten zum Ausprobieren, Oberfläche auf Deutsch und Englisch (Standard nach Browsersprache, umschaltbar), optional Buchcover und Details von Open Library.
 
 Liest die `My Clippings.txt` eines Kindle ein und zeigt die Markierungen, Notizen und Lesezeichen nach Buch sortiert an. Die Datei wird nur im Browser verarbeitet und nicht hochgeladen.
