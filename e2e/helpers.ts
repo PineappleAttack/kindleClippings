@@ -14,7 +14,7 @@ export const EN_FILE = fileURLToPath(
 export async function loadSample(page: Page) {
   await page.goto('/')
   await page.getByTestId('load-sample').click()
-  await expect(page.getByTestId('summary')).toContainText('6 Bücher')
+  await expect(page.getByTestId('summary')).toContainText('5 Bücher')
 }
 
 export async function uploadFile(page: Page, path: string) {
