@@ -1,7 +1,10 @@
 import { parseClippings, type ParseResult } from './parseClippings'
 
 /** Warum eine Datei nicht als Clippings-Datei geladen werden konnte. */
-export type ImportErrorCode = 'emptyFile' | 'notText' | 'notClippings' | 'read'
+export type ImportErrorCode = 'emptyFile' | 'tooLarge' | 'notText' | 'notClippings' | 'read'
+
+/** Größte erlaubte Datei. Echte Clippings-Dateien sind meist unter 5 MB groß. */
+export const MAX_FILE_BYTES = 50 * 1024 * 1024
 
 export class ImportError extends Error {
   constructor(public readonly code: ImportErrorCode) {
@@ -56,6 +59,7 @@ export async function importClippingsFile(
   file: File,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<{ text: string; result: ParseResult }> {
+  if (file.size > MAX_FILE_BYTES) throw new ImportError('tooLarge')
   let text: string
   try {
     onProgress?.({ phase: 'reading', fraction: 0 })

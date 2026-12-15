@@ -174,6 +174,51 @@ export function normalizeText(text: string): string {
   return text.replace(/\r\n?/g, '\n').replace(/﻿/g, '')
 }
 
+interface BookGroupDraft {
+  title: string
+  author?: string
+  items: Clipping[]
+}
+
+/** Ordnet die Einträge nach Buch-ID, in der Reihenfolge ihres ersten Auftretens. */
+function groupByBook(entries: RawClipping[]): Map<string, BookGroupDraft> {
+  const grouped = new Map<string, BookGroupDraft>()
+  for (const entry of entries) {
+    const { title, author, ...clipping } = entry
+    let group = grouped.get(entry.bookId)
+    if (!group) {
+      group = { title, author, items: [] }
+      grouped.set(entry.bookId, group)
+    }
+    group.items.push(clipping)
+  }
+  return grouped
+}
+
+/** Neuester Zeitstempel. Kein Math.max(...dates): Der Spread sprengt bei sehr vielen Einträgen den Stack. */
+function latestAddedAt(items: Clipping[]): Date | undefined {
+  let latest: number | undefined
+  for (const c of items) {
+    const t = c.addedAt?.getTime()
+    if (t !== undefined && (latest === undefined || t > latest)) latest = t
+  }
+  return latest !== undefined ? new Date(latest) : undefined
+}
+
+function buildBook(id: string, group: BookGroupDraft): Book {
+  const clippings = attachNotes(dedupeHighlights(group.items)).sort(compareClippings)
+  for (const c of clippings) c.notes.sort(compareClippings)
+  return {
+    id,
+    title: group.title,
+    displayTitle: cleanTitle(group.title),
+    author: group.author,
+    displayAuthor: cleanAuthor(group.author),
+    clippings,
+    lastAddedAt: latestAddedAt(group.items),
+  }
+}
+
 export function parseClippings(text: string): ParseResult {
   const blocks = normalizeText(text)
     .split(SEPARATOR)
@@ -187,37 +232,7 @@ export function parseClippings(text: string): ParseResult {
     else skipped++
   })
 
-  const grouped = new Map<string, { title: string; author?: string; items: Clipping[] }>()
-  for (const r of raw) {
-    const { title, author, ...clipping } = r
-    let group = grouped.get(r.bookId)
-    if (!group) {
-      group = { title, author, items: [] }
-      grouped.set(r.bookId, group)
-    }
-    group.items.push(clipping)
-  }
-
-  const books: Book[] = [...grouped.entries()].map(([id, g]) => {
-    const clippings = attachNotes(dedupeHighlights(g.items)).sort(compareClippings)
-    for (const c of clippings) c.notes.sort(compareClippings)
-    // Kein Math.max(...dates): Der Spread sprengt bei sehr vielen Einträgen den Stack.
-    let latest: number | undefined
-    for (const c of g.items) {
-      const t = c.addedAt?.getTime()
-      if (t !== undefined && (latest === undefined || t > latest)) latest = t
-    }
-    return {
-      id,
-      title: g.title,
-      displayTitle: cleanTitle(g.title),
-      author: g.author,
-      displayAuthor: cleanAuthor(g.author),
-      clippings,
-      lastAddedAt: latest !== undefined ? new Date(latest) : undefined,
-    }
-  })
-
+  const books = [...groupByBook(raw)].map(([id, group]) => buildBook(id, group))
   books.sort((a, b) => a.title.localeCompare(b.title, 'de', { sensitivity: 'base' }))
 
   return { books, entryCount: blocks.length, skipped }

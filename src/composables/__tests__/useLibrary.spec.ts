@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ImportError } from '@/lib/importFile'
-import { useLibrary } from '../useLibrary'
+import { resetLibraryState, useLibrary } from '../useLibrary'
 
 const VALID =
   'Faust (Goethe)\n- Ihre Markierung bei Position 1-2 | Hinzugefügt am Montag, 1. Januar 2024 10:00:00\n\nHallo\n==========\n'
@@ -8,7 +8,7 @@ const VALID =
 describe('useLibrary.importFile', () => {
   beforeEach(() => {
     localStorage.clear()
-    useLibrary().clear()
+    resetLibraryState()
   })
 
   it('übernimmt eine gültige Datei und beendet den Ladezustand', async () => {
